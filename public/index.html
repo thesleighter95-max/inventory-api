@@ -4067,6 +4067,7 @@ function completeAdminLogin(pass,offerSetup){
   if($("absensiAdminSection"))$("absensiAdminSection").style.display="block";
   if(typeof loadMaintenanceStatus==="function")loadMaintenanceStatus();
   sessionSave("Admin","admin",true,_adminSessionToken);
+  if(window.dshRegisterPush)window.dshRegisterPush();
 
 }
 var BBLM_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vRr3Tp-zY_Iui55tIjNpjU1VTMRpV5FHdweDlojt2LbXT-Vc4k5URE8GuSPm16fiuWnCU7MEedZwOLM/pub?output=csv";
@@ -4340,6 +4341,7 @@ function parseNum(s){
 function doUserLogin(namaLengkap,user,accessToken){
   currentUserNameInv=namaLengkap;currentUsernameRaw=user;isAdmin=false;kirimLog(user);kirimAktivitas("login","User login: "+namaLengkap);
   sessionSave(namaLengkap,user,false,accessToken);
+  if(window.dshRegisterPush)window.dshRegisterPush();
   $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);
   renderUserNav();updateUserInfo(namaLengkap);tampilkanUpdate();updateBBLMSyncDisplay();fetchDataExp();fetchBBLM();getUOMData();fetchBBLMStatus();
   // Cek lokasi user setelah login berhasil (silent — tidak blokir akses)
@@ -11737,5 +11739,6 @@ function runHealthCheck(){if(!isAdmin)return;var btn=document.getElementById('he
 }
 </script>
 
+<script src="/dsh-push.js?v=1"></script>
 </body>
 </html>
