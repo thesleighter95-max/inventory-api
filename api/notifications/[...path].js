@@ -1,6 +1,6 @@
 import { getApps, initializeApp, cert } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
-import { verifyPdaSession } from "../[...path].js";
+import { verifyPdaSession, vbFetch, vbPut } from "../[...path].js";
 
 const SITE_ID = "e313c744-9353-4095-9c78-0512372311eb";
 const STORE = "inventory";
@@ -22,31 +22,13 @@ function getFirebase() {
   }
   return getMessaging();
 }
-function netlifyHeaders() {
-  const token = process.env.NETLIFY_TOKEN || "";
-  if (!token) throw new Error("NETLIFY_TOKEN belum dikonfigurasi di Vercel.");
-  return { Authorization: "Bearer " + token };
-}
 async function readBlob(key, fallback) {
-  const r = await fetch(BASE + "/" + encodeURIComponent(key), { headers: netlifyHeaders(), cache: "no-store" });
-  if (r.status === 404) return fallback;
-  if (!r.ok) throw new Error("Gagal membaca penyimpanan notifikasi (HTTP " + r.status + ").");
-  const signed = await r.json();
-  if (!signed.url) return fallback;
-  const data = await fetch(signed.url, { cache: "no-store" });
-  if (!data.ok) throw new Error("Gagal mengambil data notifikasi.");
-  return await data.json();
+  const raw = await vbFetch(key);
+  if (raw === null) return fallback;
+  try { return JSON.parse(raw); } catch { throw new Error("Data penyimpanan notifikasi rusak; operasi dihentikan."); }
 }
 async function writeBlob(key, value) {
-  const r = await fetch(BASE + "/" + encodeURIComponent(key), {
-    method: "PUT",
-    headers: { ...netlifyHeaders(), "Content-Type": "application/json" }
-  });
-  if (!r.ok) throw new Error("Gagal menyiapkan penyimpanan notifikasi (HTTP " + r.status + ").");
-  const signed = await r.json();
-  if (!signed.url) throw new Error("URL penyimpanan notifikasi tidak tersedia.");
-  const put = await fetch(signed.url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
-  if (!put.ok) throw new Error("Gagal menyimpan data notifikasi.");
+  await vbPut(key, JSON.stringify(value), "application/json");
 }
 async function bodyJson(req) {
   if (req.body && typeof req.body === "object") return req.body;
