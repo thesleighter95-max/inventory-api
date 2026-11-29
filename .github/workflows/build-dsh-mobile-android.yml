@@ -53,9 +53,11 @@ jobs:
           mkdir -p android/app
           cp google-services.json android/app/google-services.json
 
-      - name: Add Android camera permission
+      - name: Configure Android permissions
         working-directory: mobile/pda-android
-        run: node scripts/patch-android-manifest.mjs
+        run: |
+          node scripts/patch-android-manifest.mjs
+          node scripts/patch-android-location-gate.mjs
 
       - name: Generate Android icon resources
         working-directory: mobile/pda-android
@@ -107,5 +109,3 @@ jobs:
           path: ${{ runner.temp }}/DSH-Mobile-release.apk
           if-no-files-found: error
           retention-days: 30
-
-# Trigger a fresh DSH Mobile Release build.
