@@ -31,6 +31,7 @@ DB_PATH = os.getenv("CAT1_HISTORY_DB", os.path.join(BASE_DIR, "database", "cat1_
 HOST = os.getenv("CAT1_HISTORY_HOST", "127.0.0.1")
 PORT = int(os.getenv("CAT1_HISTORY_PORT", "8013"))
 POLL_SECONDS = max(60, int(os.getenv("CAT1_HISTORY_POLL_SECONDS", "300")))
+AUTO_SAVE = os.getenv("CAT1_HISTORY_AUTO_SAVE", "0").strip() == "1"
 os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
 db_lock = threading.Lock()
 
@@ -126,10 +127,13 @@ def get_latest():
 
 def poll_loop():
     while True:
-        try:
-            print("[SNAPSHOT]", json.dumps(collect_snapshot(), ensure_ascii=False))
-        except Exception as exc:
-            print("[ERROR] Snapshot gagal:", str(exc))
+        if AUTO_SAVE:
+            try:
+                print("[SNAPSHOT]", json.dumps(collect_snapshot(), ensure_ascii=False))
+            except Exception as exc:
+                print("[ERROR] Snapshot gagal:", str(exc))
+        else:
+            print("[INFO] Mode aman: auto-save nonaktif. Aktifkan CAT1_HISTORY_AUTO_SAVE=1 setelah pengujian.")
         time.sleep(POLL_SECONDS)
 
 class Handler(BaseHTTPRequestHandler):
@@ -189,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     initialize_db()
     print("Cat1 History Server | DB:", DB_PATH)
-    print("Local URL: http://127.0.0.1:" + str(PORT), "| Poll:", POLL_SECONDS, "seconds")
+    print("Local URL: http://127.0.0.1:" + str(PORT), "| Poll:", POLL_SECONDS, "seconds", "| Auto-save:", AUTO_SAVE)
     threading.Thread(target=poll_loop, daemon=True).start()
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
 
