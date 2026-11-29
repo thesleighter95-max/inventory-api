@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "684250013960",
+    "project_id": "dsh-mobile-9dfd2",
+    "storage_bucket": "dsh-mobile-9dfd2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:684250013960:android:18c085c491c3b31e7e8cbd",
+        "android_client_info": {
+          "package_name": "com.dsh.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCM3ENKwarpWFeBAjc_JT2aptuL37CpfRg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
