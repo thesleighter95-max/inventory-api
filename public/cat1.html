@@ -64,12 +64,10 @@
      // Timestamp Setting!B1 harus sudah diperbarui hari ini; periode Cat1 harus sama dengan tanggal timestamp - 1.
      let timestampTarget=null;
      try{timestampTarget=await getFreshUpdateDate();}catch(timestampError){console.warn("Timestamp Setting belum terbaca; periode dashboard dipertahankan:",timestampError);}
-     if(sourceEndDate&&timestampTarget
-       &&sourceEndDate.getFullYear()===timestampTarget.getFullYear()
-       &&sourceEndDate.getMonth()===timestampTarget.getMonth()
-       &&sourceEndDate.getDate()===timestampTarget.getDate()
-       &&(!reportEndDate||sourceEndDate>=reportEndDate)){
-       reportEndDate=sourceEndDate;
+     // Label periode dashboard mengikuti timestamp Setting!B1 dikurangi 1 hari.
+     // Header sumber tidak dijadikan pengunci karena label tanggal di CSV bisa belum ikut berubah.
+     if(timestampTarget&&(!reportEndDate||timestampTarget>=reportEndDate)){
+       reportEndDate=timestampTarget;
      }
      table.tHead.innerHTML="<tr>"+header.map(v=>"<th>"+safeCell(v)+"</th>").join("")+"</tr>";
      const bodyRows=rows.slice(2).filter(r=>r.some(v=>v.trim()!==""));
