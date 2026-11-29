@@ -10,6 +10,18 @@ const config: CapacitorConfig = {
     cleartext: false,
     allowNavigation: ['pda-mini-mataram.vercel.app']
   },
+  plugins: {
+    SplashScreen: {
+      launchAutoHide: true,
+      launchShowDuration: 0,
+      backgroundColor: '#f33f50',
+      androidScaleType: 'CENTER_CROP',
+      showSpinner: true,
+      spinnerColor: '#ffffff',
+      splashFullScreen: true,
+      splashImmersive: true
+    }
+  },
   android: {
     allowMixedContent: false
   }
