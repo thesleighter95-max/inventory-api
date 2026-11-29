@@ -92,3 +92,5 @@ jobs:
           path: ${{ runner.temp }}/DSH-Mobile-release.apk
           if-no-files-found: error
           retention-days: 30
+
+# Trigger a fresh DSH Mobile Release build.
