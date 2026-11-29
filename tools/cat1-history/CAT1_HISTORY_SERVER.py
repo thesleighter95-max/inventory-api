@@ -1,6 +1,8 @@
 import csv
 import io
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 import re
 import sqlite3
@@ -32,7 +34,15 @@ HOST = os.getenv("CAT1_HISTORY_HOST", "127.0.0.1")
 PORT = int(os.getenv("CAT1_HISTORY_PORT", "8013"))
 POLL_SECONDS = max(60, int(os.getenv("CAT1_HISTORY_POLL_SECONDS", "300")))
 AUTO_SAVE = os.getenv("CAT1_HISTORY_AUTO_SAVE", "0").strip() == "1"
+LOG_PATH = os.getenv("CAT1_HISTORY_LOG", os.path.join(BASE_DIR, "logs", "cat1_history.log"))
 os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
+os.makedirs(os.path.dirname(os.path.abspath(LOG_PATH)), exist_ok=True)
+logger = logging.getLogger("cat1_history")
+logger.setLevel(logging.INFO)
+handler = RotatingFileHandler(LOG_PATH, maxBytes=5 * 1024 * 1024, backupCount=5, encoding="utf-8")
+handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+logger.addHandler(handler)
+logger.info("Logging aktif. Database: %s", DB_PATH)
 db_lock = threading.Lock()
 
 def connect_db():
@@ -129,17 +139,17 @@ def poll_loop():
     while True:
         if AUTO_SAVE:
             try:
-                print("[SNAPSHOT]", json.dumps(collect_snapshot(), ensure_ascii=False))
+                logger.info("SNAPSHOT %s", json.dumps(collect_snapshot(), ensure_ascii=False))
             except Exception as exc:
-                print("[ERROR] Snapshot gagal:", str(exc))
+                logger.exception("Snapshot otomatis gagal: %s", exc)
         else:
-            print("[INFO] Mode aman: auto-save nonaktif. Aktifkan CAT1_HISTORY_AUTO_SAVE=1 setelah pengujian.")
+            logger.info("Mode aman: auto-save nonaktif.")
         time.sleep(POLL_SECONDS)
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "Cat1History/1.0"
     def log_message(self, fmt, *args):
-        print("[HTTP]", fmt % args)
+        logger.info("HTTP " + fmt, *args)
     def send_json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -188,14 +198,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.send_json(200, collect_snapshot())
         except Exception as exc:
+            logger.exception("Snapshot manual gagal: %s", exc)
             self.send_json(500, {"error": str(exc)})
 
 def main():
     initialize_db()
-    print("Cat1 History Server | DB:", DB_PATH)
-    print("Local URL: http://127.0.0.1:" + str(PORT), "| Poll:", POLL_SECONDS, "seconds", "| Auto-save:", AUTO_SAVE)
+    logger.info("Cat1 History Server aktif | DB=%s | URL=http://%s:%s | Poll=%s | Auto-save=%s", DB_PATH, HOST, PORT, POLL_SECONDS, AUTO_SAVE)
     threading.Thread(target=poll_loop, daemon=True).start()
-    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    try:
+        ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    except Exception:
+        logger.exception("Server berhenti karena error")
+        raise
 
 if __name__ == "__main__":
     main()
