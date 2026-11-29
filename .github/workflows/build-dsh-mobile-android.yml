@@ -1,4 +1,4 @@
-name: Build DSH Mobile Android APK
+name: Build DSH Mobile Release APK
 
 on:
   workflow_dispatch:
@@ -54,14 +54,41 @@ jobs:
         working-directory: mobile/pda-android
         run: npx cap sync android
 
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: mobile/pda-android/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
 
-      - name: Upload APK
+      - name: Prepare signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "ANDROID_KEYSTORE_BASE64 secret belum diatur"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dsh-mobile-release.jks"
+
+      - name: Align and sign release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "ANDROID_KEYSTORE_PASSWORD secret belum diatur"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "ANDROID_KEY_ALIAS secret belum diatur"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "ANDROID_KEY_PASSWORD secret belum diatur"; exit 1; }
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/zipalign" -f 4 mobile/pda-android/android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/app-release-aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$RUNNER_TEMP/dsh-mobile-release.jks" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$RUNNER_TEMP/DSH-Mobile-release.apk" \
+            "$RUNNER_TEMP/app-release-aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$RUNNER_TEMP/DSH-Mobile-release.apk"
+
+      - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: DSH-Mobile-debug-APK
-          path: mobile/pda-android/android/app/build/outputs/apk/debug/app-debug.apk
+          name: DSH-Mobile-Release-APK
+          path: ${{ runner.temp }}/DSH-Mobile-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
