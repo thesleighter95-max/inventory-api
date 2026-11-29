@@ -1,0 +1,169 @@
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
+
+const javaRoot = resolve(import.meta.dirname, '../android/app/src/main/java');
+
+async function findMainActivity(dir) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const found = await findMainActivity(path);
+      if (found) return found;
+    } else if (entry.name === 'MainActivity.java') {
+      return path;
+    }
+  }
+  return null;
+}
+
+const activityPath = await findMainActivity(javaRoot);
+if (!activityPath) throw new Error('Generated Capacitor MainActivity.java was not found.');
+
+const original = await readFile(activityPath, 'utf8');
+const packageLine = original.match(/^package\s+([\w.]+);/m)?.[0];
+if (!packageLine || !original.includes('extends BridgeActivity')) {
+  throw new Error('MainActivity is not the expected default Capacitor BridgeActivity. Refusing to overwrite it.');
+}
+
+const java = `${packageLine}
+
+import android.Manifest;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.location.LocationManager;
+import android.os.Bundle;
+import android.provider.Settings;
+
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    private static final int LOCATION_PERMISSION_REQUEST = 7314;
+    private static final String PREFS = "dsh_location_gate";
+    private static final String ASKED_BEFORE = "asked_location_before";
+    private boolean gateStarted = false;
+    private boolean settingsDialogVisible = false;
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        gateStarted = true;
+        enforceLocationGate();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (gateStarted && hasLocationPermission() && !isLocationEnabled()) {
+            showLocationServicesDialog();
+        }
+    }
+
+    private boolean hasLocationPermission() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+            || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean isLocationEnabled() {
+        LocationManager manager = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (manager == null) return false;
+        try {
+            return manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void enforceLocationGate() {
+        if (hasLocationPermission()) {
+            if (!isLocationEnabled()) showLocationServicesDialog();
+            return;
+        }
+
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        boolean askedBefore = prefs.getBoolean(ASKED_BEFORE, false);
+        boolean canAskAgain = ActivityCompat.shouldShowRequestPermissionRationale(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) || ActivityCompat.shouldShowRequestPermissionRationale(
+            this, Manifest.permission.ACCESS_COARSE_LOCATION
+        );
+
+        if (askedBefore && !canAskAgain) {
+            showAppSettingsDialog();
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+            .setTitle("Izin lokasi diperlukan")
+            .setMessage("DSH Mobile memerlukan izin lokasi saat aplikasi digunakan untuk validasi area operasional. Lokasi tidak digunakan secara tersembunyi. Jika izin ditolak, aplikasi akan ditutup.")
+            .setCancelable(false)
+            .setPositiveButton("Lanjutkan", (dialog, which) -> {
+                prefs.edit().putBoolean(ASKED_BEFORE, true).apply();
+                ActivityCompat.requestPermissions(
+                    this,
+                    new String[] {
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    },
+                    LOCATION_PERMISSION_REQUEST
+                );
+            })
+            .setNegativeButton("Keluar", (dialog, which) -> finishAndRemoveTask())
+            .show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != LOCATION_PERMISSION_REQUEST) return;
+
+        if (hasLocationPermission()) {
+            if (!isLocationEnabled()) showLocationServicesDialog();
+        } else {
+            finishAndRemoveTask();
+        }
+    }
+
+    private void showAppSettingsDialog() {
+        if (settingsDialogVisible || isFinishing()) return;
+        settingsDialogVisible = true;
+        new AlertDialog.Builder(this)
+            .setTitle("Izin lokasi diblokir")
+            .setMessage("Android tidak menampilkan permintaan izin lagi. Aktifkan izin Lokasi untuk DSH Mobile melalui Pengaturan aplikasi.")
+            .setCancelable(false)
+            .setPositiveButton("Buka Pengaturan", (dialog, which) -> {
+                settingsDialogVisible = false;
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(android.net.Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+            })
+            .setNegativeButton("Keluar", (dialog, which) -> finishAndRemoveTask())
+            .show();
+    }
+
+    private void showLocationServicesDialog() {
+        if (settingsDialogVisible || isFinishing()) return;
+        settingsDialogVisible = true;
+        new AlertDialog.Builder(this)
+            .setTitle("GPS belum aktif")
+            .setMessage("Aktifkan layanan Lokasi perangkat agar DSH Mobile dapat digunakan.")
+            .setCancelable(false)
+            .setPositiveButton("Pengaturan Lokasi", (dialog, which) -> {
+                settingsDialogVisible = false;
+                startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+            })
+            .setNegativeButton("Keluar", (dialog, which) -> finishAndRemoveTask())
+            .show();
+    }
+}
+`;
+
+await writeFile(activityPath, java, 'utf8');
+console.log(`Native DSH location gate installed in ${activityPath}`);
