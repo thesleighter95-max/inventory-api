@@ -202,7 +202,10 @@ table td { font-size: 11px; }
 .pwd-eye-btn{position:absolute;right:10px;background:none;border:none;cursor:pointer;color:#475569;display:flex;align-items:center;justify-content:center;padding:4px;border-radius:6px;transition:color .2s;flex-shrink:0;}
 .pwd-eye-btn:hover{color:#a5b4fc;}
 
-/* ===== BIOMETRIC & PIN STYLES ===== */
+/* Animasi ikon maintenance */
+@keyframes bioPulse{0%,100%{transform:scale(1);opacity:.6}50%{transform:scale(1.08);opacity:1}}
+
+/* ===== HOME PAGE ===== */
 .ql-divider{display:flex;align-items:center;gap:10px;margin:20px 0;}
 .ql-divider span{font-size:11px;color:#475569;font-weight:600;white-space:nowrap;}
 .ql-divider::before,.ql-divider::after{content:'';flex:1;height:1px;background:rgba(255,255,255,0.07);}
@@ -1661,26 +1664,7 @@ body:has(#mainApp > .dsh-embedded-panel.active) { padding:0 !important; }
       <button onclick="lupaPasword()" style="margin-top:8px;width:100%;background:none;border:none;color:#64748b;font-size:11px;cursor:pointer;padding:4px;text-decoration:underline;text-underline-offset:2px;">&#128274; Lupa Password? Hubungi Admin</button>
     </div>
 
-    <!-- QUICK LOGIN SECTION (biometric/PIN) — shown when device is registered -->
-    <div id="qlSection" style="display:none;">
-      <div class="ql-divider"><span>atau login cepat sebagai</span></div>
-      <div class="ql-card">
-        <div class="ql-user-badge">
-          <div class="ql-avatar" id="qlAvatar">?</div>
-          <div>
-            <div class="ql-name" id="qlName">...</div>
-            <div class="ql-hint" id="qlHint">Ketuk untuk masuk tanpa password</div>
-          </div>
-        </div>
-        <div class="ql-actions">
-          <button id="btnBiometric" class="btn-biometric" onclick="loginWithBiometric()" style="width:100%;">
-            <svg style="width:20px;height:20px;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>
-            Login dengan Fingerprint
-          </button>
-        </div>
-        <button class="ql-forget-btn" onclick="forgetDevice()">🗑 Hapus perangkat ini</button>
-      </div>
-    </div>
+
   </div>
 </div>
 
@@ -1716,60 +1700,6 @@ body:has(#mainApp > .dsh-embedded-panel.active) { padding:0 !important; }
   <button id="galleryLightboxClose" onclick="galleryCloseLightbox()">✕</button>
   <img id="galleryLightboxImg" src="" alt="Preview" />
   <p id="galleryLightboxName"></p>
-</div>
-
-<!-- PIN ENTRY MODAL -->
-<div id="pinModal" class="pin-modal-overlay" onclick="if(event.target===this)closePINModal()">
-  <div class="pin-modal-box">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-      <div>
-        <h3 style="font-size:16px;font-weight:800;color:white;margin:0;" id="pinModalTitle">Masukkan PIN</h3>
-        <p style="font-size:11px;color:#6b7280;margin:4px 0 0;" id="pinModalSubtitle">PIN 4 digit Anda</p>
-      </div>
-      <button onclick="closePINModal()" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:pointer;width:32px;height:32px;border-radius:8px;font-size:18px;display:flex;align-items:center;justify-content:center;">✕</button>
-    </div>
-    <div class="pin-dots">
-      <div class="pin-dot" id="pd0"></div>
-      <div class="pin-dot" id="pd1"></div>
-      <div class="pin-dot" id="pd2"></div>
-      <div class="pin-dot" id="pd3"></div>
-    </div>
-    <p id="pinModalError" style="font-size:12px;color:#f87171;text-align:center;margin-bottom:8px;min-height:18px;font-weight:600;"></p>
-    <div class="pin-keypad" id="pinKeypad">
-      <button class="pin-key" onclick="pinKeyPress('1')">1</button>
-      <button class="pin-key" onclick="pinKeyPress('2')">2</button>
-      <button class="pin-key" onclick="pinKeyPress('3')">3</button>
-      <button class="pin-key" onclick="pinKeyPress('4')">4</button>
-      <button class="pin-key" onclick="pinKeyPress('5')">5</button>
-      <button class="pin-key" onclick="pinKeyPress('6')">6</button>
-      <button class="pin-key" onclick="pinKeyPress('7')">7</button>
-      <button class="pin-key" onclick="pinKeyPress('8')">8</button>
-      <button class="pin-key" onclick="pinKeyPress('9')">9</button>
-      <button class="pin-key empty-key"></button>
-      <button class="pin-key" onclick="pinKeyPress('0')">0</button>
-      <button class="pin-key del-key" onclick="pinKeyDelete()">
-        <svg style="width:20px;height:20px;margin:auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z"></path></svg>
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- BIOMETRIC SETUP OFFER MODAL -->
-<div id="bioOfferModal" class="bio-offer-overlay">
-  <div class="bio-offer-box">
-    <div class="bio-icon-ring">
-      <svg style="width:36px;height:36px;color:#818cf8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>
-    </div>
-    <h3 style="font-size:17px;font-weight:800;color:white;margin:0 0 8px;">Login Cepat</h3>
-    <p style="font-size:12px;color:#94a3b8;margin:0 0 20px;line-height:1.6;">Aktifkan <strong style="color:#a5b4fc;">Fingerprint</strong> untuk masuk lebih cepat di perangkat ini tanpa ketik password lagi.</p>
-    <button class="bio-setup-btn bio-setup-biometric" id="btnSetupBiometric" onclick="setupBiometric()">
-      <span style="display:flex;align-items:center;justify-content:center;gap:8px;">
-        <svg style="width:18px;height:18px" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>
-        Daftarkan Fingerprint
-      </span>
-    </button>
-    <button class="bio-setup-btn bio-setup-skip" onclick="closeBioOffer(true)">Lewati, tidak sekarang</button>
-  </div>
 </div>
 
 <div id="mainApp" class="hidden">
@@ -4128,7 +4058,7 @@ function completeAdminLogin(pass,offerSetup){
   if($("absensiAdminSection"))$("absensiAdminSection").style.display="block";
   if(typeof loadMaintenanceStatus==="function")loadMaintenanceStatus();
   sessionSave("Admin","admin",true,_adminSessionToken);
-  if(offerSetup&&typeof offerQuickLoginSetup==="function")offerQuickLoginSetup("admin",pass,"Admin",true);
+
 }
 var BBLM_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vRr3Tp-zY_Iui55tIjNpjU1VTMRpV5FHdweDlojt2LbXT-Vc4k5URE8GuSPm16fiuWnCU7MEedZwOLM/pub?output=csv";
 var API_BASE_URL=window.location.protocol+"//"+window.location.host+"/api";
@@ -7037,397 +6967,7 @@ function downloadTemplateBBLM(){
   }
 }
 
-/* =====================================================
-   BIOMETRIC & PIN QUICK LOGIN SYSTEM
-   =====================================================
-   Alur:
-   1. Login normal → tawarkan daftar fingerprint/PIN
-   2. Fingerprint: WebAuthn credential disimpan di localStorage
-   3. PIN: hash SHA-256 disimpan di localStorage
-   4. Login berikutnya: tampil "Login Cepat" → satu ketuk masuk
-   ===================================================== */
-
-var QL_KEY = "ql_v2";
-var _pinBuffer = "";
-var _pinMode = "login"; // "login" | "setup" | "setup_confirm"
-var _pinFirstEntry = "";
-var _qlSession = null;
-var _bioCredentialRaw = null;
-
-/* ---- Helper: Simple obfuscation (not crypto, just anti-shoulder-surf) ---- */
-function qlEncode(obj) {
-  try { return btoa(unescape(encodeURIComponent(JSON.stringify(obj)))); }
-  catch(e) { return null; }
-}
-function qlDecode(str) {
-  try { return JSON.parse(decodeURIComponent(escape(atob(str)))); }
-  catch(e) { return null; }
-}
-
-/* ---- Helper: SHA-256 (Web Crypto) ---- */
-async function sha256(str) {
-  var buf = new TextEncoder().encode(str);
-  var hashBuf = await crypto.subtle.digest("SHA-256", buf);
-  return Array.from(new Uint8Array(hashBuf)).map(function(b){return b.toString(16).padStart(2,"0")}).join("");
-}
-
-/* ---- Storage Helpers ---- */
-function qlLoad() {
-  try { var v = localStorage.getItem(QL_KEY); return v ? qlDecode(v) : null; }
-  catch(e) { return null; }
-}
-function qlSave(data) {
-  try { localStorage.setItem(QL_KEY, qlEncode(data)); } catch(e) {}
-}
-function qlClear() {
-  try { localStorage.removeItem(QL_KEY); } catch(e) {}
-}
-
-/* ---- Check WebAuthn availability (API ada + HTTPS/localhost) ---- */
-function isWebAuthnAvailable() {
-  var apiOk = !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
-  if (!apiOk) return false;
-  var isSecure = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  return isSecure;
-}
-
-/* ---- Initialize Quick Login section on page load ---- */
-function initQuickLogin() {
-  var data = qlLoad();
-  if (!data || !data.username) return;
-  // Jangan tampilkan jika user memilih "lewati" dan tidak ada credential
-  if (data.skipped && !data.credentialId) return;
-  var hasBio = data.credentialId && isWebAuthnAvailable();
-  if (!hasBio) return; // Hanya tampil jika fingerprint terdaftar
-  var sec = $("qlSection");
-  if (!sec) return;
-  sec.style.display = "block";
-  var avatarEl = $("qlAvatar");
-  var nameEl = $("qlName");
-  var hintEl = $("qlHint");
-  var btnBio = $("btnBiometric");
-  if (avatarEl) avatarEl.innerText = (data.nama || data.username).charAt(0).toUpperCase();
-  if (nameEl) nameEl.innerText = data.nama || data.username;
-  if (btnBio) btnBio.style.display = "flex";
-  if (hintEl) hintEl.innerText = "Ketuk fingerprint untuk masuk langsung";
-}
-
-/* ---- Forget device ---- */
-function forgetDevice() {
-  if (!confirm("Hapus data login cepat dari perangkat ini?")) return;
-  qlClear();
-  var sec = $("qlSection");
-  if (sec) { sec.style.opacity = "0"; setTimeout(function(){ sec.style.display = "none"; sec.style.opacity = "1"; }, 300); }
-  showToast("Data perangkat dihapus","info");
-}
-
-/* ---- Offer biometric setup after successful normal login ---- */
-function offerQuickLoginSetup(username, password, namaLengkap, adminFlag) {
-  // Simpan sementara untuk digunakan saat setup selesai
-  _qlSession = { username: username, password: password, nama: namaLengkap, isAdmin: adminFlag };
-  // Jika sudah ada data tersimpan untuk user ini, tidak perlu tawari lagi
-  var existing = qlLoad();
-  if (existing && existing.username === username) return;
-  // Tampilkan offer modal
-  setTimeout(function() {
-    var modal = $("bioOfferModal");
-    if (!modal) return;
-    // Sembunyikan tombol biometric jika tidak tersedia
-    var btnBioSetup = $("btnSetupBiometric");
-    if (btnBioSetup) btnBioSetup.style.display = isWebAuthnAvailable() ? "block" : "none";
-    modal.classList.add("active");
-  }, 800);
-}
-
-/* ---- Close biometric offer modal ---- */
-function closeBioOffer(skipAndRemember) {
-  var modal = $("bioOfferModal");
-  if (modal) modal.classList.remove("active");
-  if (skipAndRemember && _qlSession) {
-    // Simpan penanda agar tidak ditawarkan lagi untuk user ini
-    qlSave({ username: _qlSession.username, nama: _qlSession.nama, isAdmin: _qlSession.isAdmin, skipped: true });
-  }
-}
-
-/* ===== WEBAUTHN SETUP ===== */
-function qlGetRpId() {
-  // Harus HTTPS atau localhost agar WebAuthn bekerja
-  var h = location.hostname;
-  return (h && h !== "") ? h : null;
-}
-
-async function setupBiometric() {
-  if (!isWebAuthnAvailable()) {
-    showToast("Browser ini tidak mendukung Fingerprint","error");
-    return;
-  }
-  // Cek HTTPS / localhost
-  var rpId = qlGetRpId();
-  if (!rpId || (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1")) {
-    showToast("Fingerprint butuh koneksi HTTPS.","error");
-    return;
-  }
-  if (!_qlSession) return;
-  var btn = $("btnSetupBiometric");
-  if (btn) { btn.disabled = true; btn.textContent = "Scan fingerprint sekarang..."; }
-  try {
-    var challenge = new Uint8Array(32);
-    crypto.getRandomValues(challenge);
-    // userId harus 1-64 bytes
-    var userIdStr = _qlSession.username.substring(0, 32);
-    var userId = new TextEncoder().encode(userIdStr);
-
-    var createOptions = {
-      publicKey: {
-        challenge: challenge,
-        rp: { name: "Inventory System", id: rpId },
-        user: { id: userId, name: _qlSession.username, displayName: _qlSession.nama },
-        pubKeyCredParams: [
-          { alg: -7, type: "public-key" },   // ES256
-          { alg: -257, type: "public-key" }  // RS256
-        ],
-        authenticatorSelection: {
-          // Hapus authenticatorAttachment agar browser bisa pilih sendiri (lebih kompatibel)
-          userVerification: "preferred",  // "preferred" lebih toleran daripada "required"
-          requireResidentKey: false
-        },
-        timeout: 60000,
-        attestation: "none"
-      }
-    };
-
-    var cred = await navigator.credentials.create(createOptions);
-    if (!cred) throw new Error("Tidak ada credential dikembalikan");
-
-    // Simpan credential ID sebagai base64
-    var rawIdArr = new Uint8Array(cred.rawId);
-    var credId = btoa(String.fromCharCode.apply(null, rawIdArr));
-
-    var existing = qlLoad() || {};
-    var saveData = Object.assign(existing, {
-      username: _qlSession.username,
-      nama: _qlSession.nama,
-      isAdmin: _qlSession.isAdmin,
-      cred: qlEncode({ u: _qlSession.username, p: _qlSession.password, n: _qlSession.nama, a: _qlSession.isAdmin }),
-      credentialId: credId,
-      method: existing.pinHash ? "both" : "biometric"
-    });
-    qlSave(saveData);
-    closeBioOffer(false);
-    showToast("Fingerprint berhasil didaftarkan! ✓","success");
-    initQuickLogin();
-  } catch(e) {
-    console.warn("[WebAuthn Setup] name="+e.name, e.message, e);
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = '<span style="display:flex;align-items:center;justify-content:center;gap:8px"><svg style="width:18px;height:18px" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>Daftarkan Fingerprint</span>';
-    }
-    var msg;
-    if (e.name === "NotAllowedError") msg = "Fingerprint ditolak/dibatalkan";
-    else if (e.name === "InvalidStateError") msg = "Fingerprint sudah terdaftar di perangkat ini";
-    else if (e.name === "NotSupportedError") msg = "HP ini tidak mendukung WebAuthn";
-    else if (e.name === "SecurityError") msg = "Perlu HTTPS untuk menggunakan Fingerprint";
-    else msg = "Gagal daftarkan fingerprint (" + e.name + ")";
-    showToast(msg,"error");
-  }
-}
-
-/* ===== WEBAUTHN LOGIN ===== */
-var _bioIconHTML = '<svg style="width:20px;height:20px;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>Fingerprint';
-var _bioSpinHTML = '<svg class="animate-spin" style="width:20px;height:20px;flex-shrink:0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Verifikasi...';
-
-async function loginWithBiometric() {
-  if (!isWebAuthnAvailable()) { showPINModal("login"); return; }
-  var rpId = qlGetRpId();
-  if (!rpId || (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1")) {
-    showPINModal("login"); return;
-  }
-  var data = qlLoad();
-  if (!data || !data.credentialId) { showPINModal("login"); return; }
-  var btn = $("btnBiometric");
-  if (btn) { btn.disabled = true; btn.innerHTML = _bioSpinHTML; }
-  try {
-    var challenge = new Uint8Array(32);
-    crypto.getRandomValues(challenge);
-    var credIdBytes = Uint8Array.from(atob(data.credentialId), function(c){ return c.charCodeAt(0); });
-
-    await navigator.credentials.get({
-      publicKey: {
-        challenge: challenge,
-        rpId: rpId,
-        // Hapus "transports" — menyebabkan NotAllowedError di banyak HP Android
-        allowCredentials: [{ type: "public-key", id: credIdBytes }],
-        userVerification: "preferred",
-        timeout: 60000
-      }
-    });
-    // Biometric berhasil
-    if (btn) { btn.disabled = false; btn.innerHTML = _bioIconHTML; }
-    proceedQuickLogin(data);
-  } catch(e) {
-    console.warn("[WebAuthn Login] name="+e.name, e.message);
-    if (btn) { btn.disabled = false; btn.innerHTML = _bioIconHTML; }
-    if (e.name === "NotAllowedError") {
-      showToast("Fingerprint dibatalkan","info");
-    } else {
-      showToast("Fingerprint gagal, coba PIN","error");
-      showPINModal("login");
-    }
-  }
-}
-
-/* ===== PIN MODAL ===== */
-function showPINModal(mode) {
-  _pinMode = mode;
-  _pinBuffer = "";
-  _pinFirstEntry = "";
-  var modal = $("pinModal");
-  var titleEl = $("pinModalTitle");
-  var subEl = $("pinModalSubtitle");
-  var errEl = $("pinModalError");
-  if (errEl) errEl.innerText = "";
-  if (mode === "login") {
-    if (titleEl) titleEl.innerText = "Masukkan PIN";
-    if (subEl) subEl.innerText = "PIN 4 digit Anda";
-  } else if (mode === "setup") {
-    if (titleEl) titleEl.innerText = "Buat PIN Baru";
-    if (subEl) subEl.innerText = "Masukkan PIN 4 digit yang mudah diingat";
-  } else if (mode === "setup_confirm") {
-    if (titleEl) titleEl.innerText = "Konfirmasi PIN";
-    if (subEl) subEl.innerText = "Masukkan ulang PIN yang sama";
-  }
-  updatePINDots();
-  if (modal) modal.classList.add("active");
-}
-function closePINModal() {
-  var modal = $("pinModal");
-  if (modal) modal.classList.remove("active");
-  _pinBuffer = "";
-  _pinFirstEntry = "";
-  updatePINDots();
-  var errEl = $("pinModalError");
-  if (errEl) errEl.innerText = "";
-}
-function updatePINDots() {
-  for (var i = 0; i < 4; i++) {
-    var dot = $("pd" + i);
-    if (!dot) continue;
-    dot.classList.remove("filled", "error");
-    if (i < _pinBuffer.length) dot.classList.add("filled");
-  }
-}
-function pinDotsError() {
-  for (var i = 0; i < 4; i++) {
-    var dot = $("pd" + i);
-    if (dot) { dot.classList.add("error"); }
-  }
-  setTimeout(function() {
-    for (var i = 0; i < 4; i++) {
-      var dot = $("pd" + i);
-      if (dot) { dot.classList.remove("error","filled"); }
-    }
-    _pinBuffer = "";
-    updatePINDots();
-  }, 600);
-}
-function pinKeyPress(digit) {
-  if (_pinBuffer.length >= 4) return;
-  // Visual feedback
-  _pinBuffer += digit;
-  updatePINDots();
-  if (_pinBuffer.length === 4) {
-    setTimeout(function(){ handlePINComplete(); }, 200);
-  }
-}
-function pinKeyDelete() {
-  if (_pinBuffer.length === 0) return;
-  _pinBuffer = _pinBuffer.slice(0, -1);
-  updatePINDots();
-}
-
-async function handlePINComplete() {
-  var pin = _pinBuffer;
-  var errEl = $("pinModalError");
-  if (_pinMode === "login") {
-    // Verifikasi PIN untuk login
-    var data = qlLoad();
-    if (!data || !data.pinHash) { closePINModal(); return; }
-    var hashed = await sha256(pin + (data.username || ""));
-    if (hashed === data.pinHash) {
-      closePINModal();
-      showToast("PIN benar, masuk...","success");
-      proceedQuickLogin(data);
-    } else {
-      pinDotsError();
-      if (errEl) errEl.innerText = "PIN salah! Coba lagi.";
-    }
-  } else if (_pinMode === "setup") {
-    // Simpan PIN pertama, minta konfirmasi
-    _pinFirstEntry = pin;
-    _pinBuffer = "";
-    updatePINDots();
-    showPINModal("setup_confirm");
-  } else if (_pinMode === "setup_confirm") {
-    // Konfirmasi PIN
-    if (pin !== _pinFirstEntry) {
-      pinDotsError();
-      if (errEl) errEl.innerText = "PIN tidak cocok! Ulangi dari awal.";
-      setTimeout(function() {
-        _pinFirstEntry = "";
-        showPINModal("setup");
-      }, 800);
-    } else {
-      // PIN cocok — simpan
-      var sess = _qlSession;
-      if (!sess) { closePINModal(); closeBioOffer(false); return; }
-      var pinHash = await sha256(pin + sess.username);
-      var existing = qlLoad() || {};
-      var saveData = Object.assign(existing, {
-        username: sess.username,
-        nama: sess.nama,
-        isAdmin: sess.isAdmin,
-        cred: qlEncode({ u: sess.username, p: sess.password, n: sess.nama, a: sess.isAdmin }),
-        pinHash: pinHash,
-        method: existing.method === "biometric" ? "both" : "pin"
-      });
-      qlSave(saveData);
-      closePINModal();
-      closeBioOffer(false);
-      showToast("PIN berhasil dibuat! ✓","success");
-      initQuickLogin();
-    }
-  }
-}
-
-/* ===== PROCEED QUICK LOGIN (setelah biometric/PIN berhasil) ===== */
-function proceedQuickLogin(data) {
-  var creds = qlDecode(data.cred);
-  if (!creds) { showToast("Data login rusak, gunakan login manual", "error"); return; }
-  var errorEl = $("loginError");
-  if (errorEl) errorEl.innerText = "Memverifikasi sesi...";
-  if (creds.a) {
-    verifyAdminPassword(creds.p).then(function(valid){
-      if(valid){completeAdminLogin(creds.p,false);return;}
-      qlClear();
-      if(errorEl)errorEl.innerText="Login admin tersimpan sudah tidak valid.";
-    }).catch(function(){if(errorEl)errorEl.innerText="Gagal menghubungi server login.";});
-    return;
-  }
-  fetch(API_BASE_URL+"/login", {
-    method:"POST", headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({username:creds.u,password:creds.p})
-  }).then(function(r){return r.json().then(function(d){return {status:r.status,data:d};});})
-    .then(function(res){
-      if(res.data && res.data.success && res.data.accessToken){
-        doUserLogin(res.data.namaLengkap||data.nama||creds.n||creds.u,creds.u,res.data.accessToken);
-        return;
-      }
-      qlClear();
-      var sec=$("qlSection");if(sec)sec.style.display="none";
-      if(errorEl)errorEl.innerText=(res.data&&res.data.message)||"Sesi login cepat tidak valid. Silakan login manual.";
-      showToast("Sesi login cepat perlu diperbarui", "error");
-    }).catch(function(){if(errorEl)errorEl.innerText="Gagal koneksi ke server login.";});
-}
+/* Quick Login / Fingerprint / PIN dinonaktifkan; login utama tetap menggunakan autentikasi server. */
 
 /* ---- Login final: gunakan autentikasi server PDA Mini dan simpan token sesi ---- */
 (function() {
@@ -7452,7 +6992,6 @@ function proceedQuickLogin(data) {
         var d=res.data||{};
         if(d.success && d.accessToken){
           doUserLogin(d.namaLengkap||user,user,d.accessToken);
-          offerQuickLoginSetup(user,pass,d.namaLengkap||user,false);
           return;
         }
         if(errorEl)errorEl.innerText=d.suspended?"Akun Anda ditangguhkan oleh admin.":"Password salah, klik link Hubungi Admin jika lupa password.";
@@ -7729,10 +7268,10 @@ window.addEventListener("beforeunload",function(e){
 
 /* ---- Init on page load ---- */
 (function() {
+  try { localStorage.removeItem("ql_v2"); } catch(e) {}
   checkMaintenance();
   // Coba restore session — jika berhasil, langsung masuk tanpa harus login ulang
   if(restoreSession())return;
-  initQuickLogin();
   fetchLoginLocation();
   // render store name on initial home load
   var sn=$("homeStoreName"),st=$("homeStoreTagline");
