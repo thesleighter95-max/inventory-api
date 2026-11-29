@@ -13,6 +13,12 @@ The Android app loads the existing hosted web application. It does not copy, ren
 
 The web app continues to run on its current domain, so its same-origin API configuration remains intact. The wrapper is isolated under `mobile/pda-android`; do not move this configuration into the root web app.
 
+## Required location access
+
+On launch, the native Android activity displays a clear explanation and requests precise or approximate location permission. If permission is denied, the app closes rather than allowing the web app to be used. On a later launch Android can show the permission prompt again; if Android has permanently blocked another prompt, the app offers a shortcut to its system app settings.
+
+Location permission and the device location switch are separate. If location services are switched off, the app asks the user to enable them in Android Location settings. This launch gate does not implement background tracking or server-side radius monitoring.
+
 ## Build
 
 Run from this directory:
@@ -22,6 +28,8 @@ npm install
 npm run icons
 npx @capacitor/assets generate --android --iconBackgroundColor '#07111f'
 npx cap add android
+node scripts/patch-android-manifest.mjs
+node scripts/patch-android-location-gate.mjs
 npx cap sync android
 cd android
 ./gradlew assembleDebug
@@ -35,6 +43,6 @@ android/app/build/outputs/apk/debug/app-debug.apk
 
 A GitHub Actions workflow builds the APK when changes are pushed to the `mobile/pda-mini-android` branch, or when manually dispatched from the Actions tab.
 
-## Validation still required
+## Validation required
 
-Test sign-in, camera capture, barcode scanning, GPS/location, photo upload, and file selection on a physical Android device. These browser APIs depend on Android WebView permissions and the deployed website's HTTPS origin.
+Test first launch, denial once, denial with “don't ask again”, enabling permission in Settings, disabling device Location, sign-in, camera capture, barcode scanning, photo upload, and file selection on a physical Android device.
