@@ -41,6 +41,7 @@ for (const variant of ['values', 'values-v31']) {
   }
 
   if (variant === 'values') {
+    setItem('windowSplashScreenBackground', '@color/dshLaunchBackground');
     setItem('android:windowBackground', '@color/dshLaunchBackground');
     setItem('android:statusBarColor', '@color/dshLaunchBackground');
     setItem('android:navigationBarColor', '@color/dshLaunchBackground');
