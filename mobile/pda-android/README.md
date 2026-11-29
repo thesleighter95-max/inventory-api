@@ -20,7 +20,7 @@ Run from this directory:
 ```bash
 npm install
 npm run icons
-npx capacitor-assets generate --android --iconBackgroundColor '#07111f'
+npx @capacitor/assets generate --android --iconBackgroundColor '#07111f'
 npx cap add android
 npx cap sync android
 cd android
