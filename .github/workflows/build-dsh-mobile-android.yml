@@ -34,9 +34,11 @@ jobs:
         working-directory: mobile/pda-android
         run: npm install
 
-      - name: Generate DSH launcher icon
+      - name: Generate DSH launcher icon and splash artwork
         working-directory: mobile/pda-android
-        run: npm run icons
+        run: |
+          npm run icons
+          npm run splash
 
       - name: Add Android platform
         working-directory: mobile/pda-android
