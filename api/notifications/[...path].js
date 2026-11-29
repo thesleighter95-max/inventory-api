@@ -1,35 +1,48 @@
 import { getApps, initializeApp, cert } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
-import { verifyPdaSession, vbFetch, vbPut } from "../[...path].js";
-
-const SITE_ID = "e313c744-9353-4095-9c78-0512372311eb";
-const STORE = "inventory";
-const BASE = `https://api.netlify.com/api/v1/sites/${SITE_ID}/blobs/${STORE}`;
-const TOKEN_KEY = "dsh-mobile-fcm-devices.json";
-const ANNOUNCEMENT_KEY = "dsh-mobile-announcements.json";
+import { verifyPdaSession } from "../[...path].js";
 
 function auth(req) {
   const header = String(req.headers.authorization || "");
   return verifyPdaSession(header.startsWith("Bearer ") ? header.slice(7) : "");
 }
+
 function getFirebase() {
   if (!getApps().length) {
     const projectId = process.env.FIREBASE_PROJECT_ID || "";
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL || "";
     const privateKey = String(process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n");
-    if (!projectId || !clientEmail || !privateKey) throw new Error("Konfigurasi Firebase belum lengkap di Vercel.");
+    if (!projectId || !clientEmail || !privateKey) {
+      throw new Error("Konfigurasi Firebase belum lengkap di Vercel.");
+    }
     initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
   }
   return getMessaging();
 }
-async function readBlob(key, fallback) {
-  const raw = await vbFetch(key);
-  if (raw === null) return fallback;
-  try { return JSON.parse(raw); } catch { throw new Error("Data penyimpanan notifikasi rusak; operasi dihentikan."); }
+
+async function callAnnouncementGas(action, data = {}) {
+  const gasUrl = process.env.DSH_ANNOUNCEMENT_GAS_URL || "";
+  const secret = process.env.DSH_ANNOUNCEMENT_SECRET || "";
+  if (!gasUrl || !secret) {
+    throw new Error("DSH_ANNOUNCEMENT_GAS_URL atau DSH_ANNOUNCEMENT_SECRET belum dikonfigurasi di Vercel.");
+  }
+  const response = await fetch(gasUrl, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action, secret, data }),
+    redirect: "follow",
+    cache: "no-store"
+  });
+  const raw = await response.text();
+  let payload;
+  try { payload = JSON.parse(raw); }
+  catch { throw new Error("Respons Google Apps Script bukan JSON. Periksa URL deployment dan akses Web App."); }
+  if (!response.ok || !payload || payload.success !== true) {
+    throw new Error(payload && payload.message ? payload.message : "Google Apps Script menolak permintaan.");
+  }
+  return payload.result;
 }
-async function writeBlob(key, value) {
-  await vbPut(key, JSON.stringify(value), "application/json");
-}
+
 async function bodyJson(req) {
   if (req.body && typeof req.body === "object") return req.body;
   let raw = "";
@@ -47,68 +60,126 @@ export default async function handler(req, res) {
     const url = new URL(req.url, "https://local.invalid");
     const action = url.pathname.split("/").filter(Boolean).pop() || "";
     const session = auth(req);
-    if (!session) return res.status(401).json({ success: false, message: "Sesi tidak valid atau sudah kedaluwarsa." });
+    if (!session) {
+      return res.status(401).json({ success: false, message: "Sesi tidak valid atau sudah kedaluwarsa." });
+    }
 
     if (action === "register" && req.method === "POST") {
       const body = await bodyJson(req);
       const token = String(body.token || "").trim();
-      if (token.length < 40 || token.length > 8192) return res.status(400).json({ success: false, message: "Token perangkat tidak valid." });
-      const db = await readBlob(TOKEN_KEY, { devices: [] });
-      const devices = Array.isArray(db.devices) ? db.devices : [];
-      const username = String(session.sub || "").slice(0, 100);
-      const existing = devices.findIndex(x => x.token === token);
-      const entry = { token, username, updatedAt: new Date().toISOString() };
-      if (existing >= 0) devices[existing] = entry; else devices.push(entry);
-      await writeBlob(TOKEN_KEY, { devices });
+      if (token.length < 40 || token.length > 8192) {
+        return res.status(400).json({ success: false, message: "Token perangkat tidak valid." });
+      }
+      await callAnnouncementGas("registerDevice", {
+        token,
+        username: String(session.sub || "").slice(0, 100)
+      });
       return res.status(200).json({ success: true });
     }
 
     if (action === "send" && req.method === "POST") {
-      if (session.role !== "admin") return res.status(403).json({ success: false, message: "Hanya Admin yang boleh mengirim pengumuman." });
+      if (String(session.role || "").toLowerCase() !== "admin") {
+        return res.status(403).json({ success: false, message: "Hanya Admin yang boleh mengirim pengumuman." });
+      }
+
       const body = await bodyJson(req);
       const title = String(body.title || "").trim().slice(0, 100);
       const message = String(body.message || "").trim().slice(0, 1000);
-      const category = ["Informasi", "Penting", "Darurat"].includes(body.category) ? body.category : "Informasi";
-      if (!title || !message) return res.status(400).json({ success: false, message: "Judul dan isi pengumuman wajib diisi." });
-      const db = await readBlob(TOKEN_KEY, { devices: [] });
-      const devices = Array.isArray(db.devices) ? db.devices : [];
-      const tokens = [...new Set(devices.map(x => x.token).filter(Boolean))];
-      const record = { id: Date.now().toString(), title, message, category, target: "SEMUA", sentAt: new Date().toISOString(), sentBy: session.sub, recipientCount: tokens.length };
-      const history = await readBlob(ANNOUNCEMENT_KEY, []);
-      await writeBlob(ANNOUNCEMENT_KEY, [record, ...(Array.isArray(history) ? history : [])].slice(0, 300));
-      if (!tokens.length) return res.status(200).json({ success: true, sent: 0, failed: 0, message: "Pengumuman tersimpan, belum ada perangkat yang terdaftar." });
+      const category = ["Informasi", "Penting", "Darurat"].includes(body.category)
+        ? body.category : "Informasi";
+
+      if (!title || !message) {
+        return res.status(400).json({ success: false, message: "Judul dan isi pengumuman wajib diisi." });
+      }
+
+      const devices = await callAnnouncementGas("listDevices");
+      const tokens = [...new Set((Array.isArray(devices) ? devices : [])
+        .map(item => String(item.token || "").trim())
+        .filter(Boolean))];
+
+      const record = {
+        id: Date.now().toString(),
+        title,
+        message,
+        category,
+        target: "SEMUA",
+        sentAt: new Date().toISOString(),
+        sentBy: String(session.sub || ""),
+        recipientCount: tokens.length
+      };
+
+      await callAnnouncementGas("saveAnnouncement", {
+        ...record,
+        status: tokens.length ? "DIPROSES" : "TERSIMPAN"
+      });
+
+      if (!tokens.length) {
+        return res.status(200).json({
+          success: true, sent: 0, failed: 0,
+          message: "Pengumuman tersimpan, belum ada perangkat yang terdaftar."
+        });
+      }
+
       const messaging = getFirebase();
-      let sent = 0, failed = 0;
-      const invalid = new Set();
+      let sent = 0;
+      let failed = 0;
+      const invalid = [];
+
       for (let i = 0; i < tokens.length; i += 500) {
         const batch = tokens.slice(i, i + 500);
         const result = await messaging.sendEachForMulticast({
           tokens: batch,
           notification: { title, body: message },
           data: { announcementId: record.id, category },
-          android: { priority: "high", notification: { channelId: "dsh_announcements", sound: "default" } }
+          android: {
+            priority: "high",
+            notification: { channelId: "dsh_announcements", sound: "default" }
+          }
         });
+
         sent += result.successCount;
         failed += result.failureCount;
         result.responses.forEach((item, index) => {
           const code = item.error && item.error.code;
-          if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token") invalid.add(batch[index]);
+          if (code === "messaging/registration-token-not-registered" ||
+              code === "messaging/invalid-registration-token") {
+            invalid.push(batch[index]);
+          }
         });
       }
-      if (invalid.size) await writeBlob(TOKEN_KEY, { devices: devices.filter(x => !invalid.has(x.token)) });
-      record.sentCount = sent; record.failedCount = failed;
-      const updated = await readBlob(ANNOUNCEMENT_KEY, []);
-      if (Array.isArray(updated) && updated.length) { updated[0] = record; await writeBlob(ANNOUNCEMENT_KEY, updated); }
-      return res.status(200).json({ success: true, sent, failed, invalidRemoved: invalid.size, announcement: record });
+
+      if (invalid.length) {
+        await callAnnouncementGas("removeDevices", { tokens: invalid });
+      }
+
+      await callAnnouncementGas("updateAnnouncement", {
+        id: record.id,
+        status: failed ? "SEBAGIAN_GAGAL" : "TERKIRIM"
+      });
+
+      return res.status(200).json({
+        success: true, sent, failed, invalidRemoved: invalid.length,
+        announcement: { ...record, sentCount: sent, failedCount: failed }
+      });
     }
 
     if (action === "history" && req.method === "GET") {
-      if (session.role !== "admin") return res.status(403).json({ success: false, message: "Akses Admin diperlukan." });
-      return res.status(200).json({ success: true, announcements: await readBlob(ANNOUNCEMENT_KEY, []) });
+      if (String(session.role || "").toLowerCase() !== "admin") {
+        return res.status(403).json({ success: false, message: "Akses Admin diperlukan." });
+      }
+      const announcements = await callAnnouncementGas("listAnnouncements");
+      return res.status(200).json({
+        success: true,
+        announcements: Array.isArray(announcements) ? announcements : []
+      });
     }
+
     return res.status(404).json({ success: false, message: "Endpoint not found." });
   } catch (error) {
     console.error("DSH notifications:", error);
-    return res.status(500).json({ success: false, message: error.message || "Internal server error." });
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Internal server error."
+    });
   }
 }
