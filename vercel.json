@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/notifications/:path*",
+      "destination": "/api/notifications/[...path]"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/[...path]"
     }
