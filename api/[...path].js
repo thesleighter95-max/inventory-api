@@ -703,6 +703,38 @@ async function driveApi(accessToken,url,options={}){
       return send({ success: true });
     }
 
+    // Device/source access monitor. Client classification is informational, not a security boundary.
+    if (path === "/access-monitor" && method === "POST") {
+      const authHeader = String(req.headers.authorization || "");
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+      const session = verifyPdaSession(token);
+      if (!session || session.role !== "user") return send({ success: false, message: "Unauthorized" }, 401);
+      const platform = body.platform === "apk" ? "apk" : "web";
+      const device = String(body.device || "").slice(0, 120);
+      const userAgent = String(body.userAgent || req.headers["user-agent"] || "").slice(0, 300);
+      const logs = await getJson("access-monitor", []);
+      logs.unshift({
+        username: String(session.sub),
+        namaLengkap: String(session.name || session.sub),
+        platform,
+        device,
+        userAgent,
+        createdAt: new Date().toISOString()
+      });
+      if (logs.length > 2000) logs.length = 2000;
+      await setJson("access-monitor", logs);
+      return send({ success: true });
+    }
+
+    if (path === "/access-monitor" && method === "GET") {
+      const authHeader = String(req.headers.authorization || "");
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+      const session = verifyPdaSession(token);
+      if (!session || session.role !== "admin") return send({ success: false, message: "Unauthorized" }, 403);
+      const logs = await getJson("access-monitor", []);
+      return send({ success: true, logs: logs.slice(0, 500) });
+    }
+
     if (path === "/activity-log" && method === "GET") {
       const { adminPassword, limit, username } = query;
       if (adminPassword !== ADMIN_PASSWORD) return send({ success: false, message: "Unauthorized" }, 403);
