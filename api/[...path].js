@@ -146,7 +146,7 @@ const _getNbToken = () => process.env.NETLIFY_TOKEN || "nfp_aUDNkKPatXCjdgbX2ZVP
 
 // Netlify Blobs: GET key → returns string or null
 // Netlify API returns signed S3 URL, harus follow URL itu untuk baca konten
-async function vbFetch(key) {
+export async function vbFetch(key) {
   try {
     const res = await fetch(`${_NB_BASE}/${encodeURIComponent(key)}`, {
       headers: { Authorization: `Bearer ${_getNbToken()}` }
@@ -163,7 +163,7 @@ async function vbFetch(key) {
 
 // Netlify Blobs: PUT key ← value string
 // Netlify API returns signed S3 PUT URL, harus PUT ke URL itu
-async function vbPut(key, value, contentType = "application/json") {
+export async function vbPut(key, value, contentType = "application/json") {
   // Step 1: Minta signed PUT URL dari Netlify
   const res = await fetch(`${_NB_BASE}/${encodeURIComponent(key)}`, {
     method: "PUT",
