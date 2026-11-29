@@ -1,0 +1,65 @@
+name: Build DSH Mobile Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mobile/pda-android/**'
+      - '.github/workflows/build-dsh-mobile-android.yml'
+    branches:
+      - mobile/pda-mini-android
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/pda-android/package.json
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        working-directory: mobile/pda-android
+        run: npm install
+
+      - name: Generate DSH launcher icon
+        working-directory: mobile/pda-android
+        run: npm run icons
+
+      - name: Generate Android icon resources
+        working-directory: mobile/pda-android
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#07111f' --iconBackgroundColorDark '#07111f'
+
+      - name: Add Android platform
+        working-directory: mobile/pda-android
+        run: npx cap add android
+
+      - name: Sync Capacitor
+        working-directory: mobile/pda-android
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: mobile/pda-android/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DSH-Mobile-debug-APK
+          path: mobile/pda-android/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
