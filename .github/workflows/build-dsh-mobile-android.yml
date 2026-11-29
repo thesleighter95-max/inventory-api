@@ -42,6 +42,10 @@ jobs:
         working-directory: mobile/pda-android
         run: npx cap add android
 
+      - name: Add Android camera permission
+        working-directory: mobile/pda-android
+        run: node scripts/patch-android-manifest.mjs
+
       - name: Generate Android icon resources
         working-directory: mobile/pda-android
         run: npx @capacitor/assets generate --android --iconBackgroundColor '#07111f' --iconBackgroundColorDark '#07111f'
