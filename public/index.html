@@ -1796,6 +1796,18 @@ body:has(#mainApp > .dsh-embedded-panel.active) { padding:0 !important; }
   <div id="popPanel" class="panel-container"></div>
 
   <div id="logsPanel" class="panel-container max-w-sm mx-auto px-4 pt-4">
+    <div style="background:rgba(15,23,42,.72);border:1px solid rgba(56,189,248,.22);border-radius:14px;padding:14px;margin-bottom:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+        <div><p style="font-size:10px;color:#38bdf8;font-weight:800;letter-spacing:.08em;margin:0;">MONITORING PERANGKAT</p><h3 style="font-size:15px;color:#f8fafc;font-weight:800;margin:3px 0 0;">Akses APK / WEB</h3></div>
+        <button onclick="loadAccessMonitor()" style="background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.25);color:#7dd3fc;border-radius:8px;padding:7px 10px;font-size:10px;font-weight:700;">Refresh</button>
+      </div>
+      <div id="accessMonitorSummary" style="display:flex;gap:8px;margin-bottom:10px;">
+        <div style="flex:1;background:rgba(16,185,129,.08);border-radius:9px;padding:9px;"><div style="font-size:9px;color:#6ee7b7;">APK</div><div id="accessApkCount" style="font-size:20px;color:#a7f3d0;font-weight:800;">-</div></div>
+        <div style="flex:1;background:rgba(59,130,246,.08);border-radius:9px;padding:9px;"><div style="font-size:9px;color:#93c5fd;">WEB</div><div id="accessWebCount" style="font-size:20px;color:#bfdbfe;font-weight:800;">-</div></div>
+      </div>
+      <div id="accessMonitorList" style="max-height:360px;overflow:auto;"><div style="font-size:11px;color:#94a3b8;text-align:center;padding:12px;">Buka menu Log Activity untuk memuat data.</div></div>
+      <p style="font-size:9px;color:#64748b;margin:8px 0 0;">Catatan: sumber akses dideteksi dari aplikasi Capacitor/browser. Data perangkat dapat dimodifikasi dan bukan bukti keamanan.</p>
+    </div>
     <div class="flex justify-between items-center mb-6">
       <div><p class="text-xs text-pro-text uppercase tracking-wider font-semibold">Admin Panel</p><h2 class="text-xl font-bold text-white">Login Activity</h2></div>
     </div>
@@ -4341,6 +4353,7 @@ function parseNum(s){
 function doUserLogin(namaLengkap,user,accessToken){
   currentUserNameInv=namaLengkap;currentUsernameRaw=user;isAdmin=false;kirimLog(user);kirimAktivitas("login","User login: "+namaLengkap);
   sessionSave(namaLengkap,user,false,accessToken);
+  recordAccessSource(accessToken);
   if(window.dshRegisterPush)window.dshRegisterPush();
   $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);
   renderUserNav();updateUserInfo(namaLengkap);tampilkanUpdate();updateBBLMSyncDisplay();fetchDataExp();fetchBBLM();getUOMData();fetchBBLMStatus();
@@ -5277,6 +5290,52 @@ function importUsersFromSheets(){
   }).catch(function(){alert("Gagal membaca Google Sheets.");btn.disabled=false;btn.textContent="Import Sheets";});
 }
 function kirimLog(u){fetch(LOG_POST_URL,{method:"POST",body:JSON.stringify({username:u,device:navigator.userAgent})}).catch(function(){})}
+function dshGetAccessPlatform(){
+  try{
+    var cap=window.Capacitor;
+    return cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()?"apk":"web";
+  }catch(e){return "web";}
+}
+function dshGetDeviceLabel(){
+  var ua=navigator.userAgent||"";
+  if(/Android/i.test(ua))return "Android";
+  if(/iPhone|iPad|iPod/i.test(ua))return "iOS";
+  if(/Windows/i.test(ua))return "Windows";
+  if(/Mac OS/i.test(ua))return "macOS";
+  if(/Linux/i.test(ua))return "Linux";
+  return "Perangkat tidak diketahui";
+}
+function recordAccessSource(accessToken){
+  if(!accessToken)return;
+  fetch(API_BASE_URL+"/access-monitor",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken},
+    body:JSON.stringify({platform:dshGetAccessPlatform(),device:dshGetDeviceLabel(),userAgent:navigator.userAgent||""})
+  }).catch(function(e){console.warn("Access monitor tidak tersimpan:",e);});
+}
+function loadAccessMonitor(){
+  var el=document.getElementById("accessMonitorList");
+  if(!el)return;
+  if(!_adminSessionToken){el.innerHTML='<div style="color:#f87171;text-align:center;padding:12px;font-size:11px;">Sesi admin tidak tersedia. Login ulang sebagai admin.</div>';return;}
+  el.innerHTML='<div style="color:#94a3b8;text-align:center;padding:12px;font-size:11px;">Memuat riwayat akses...</div>';
+  fetch(API_BASE_URL+"/access-monitor",{headers:{"Authorization":"Bearer "+_adminSessionToken},cache:"no-store"})
+    .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||"Gagal memuat");return d;});})
+    .then(function(d){
+      var logs=d.logs||[],apk=logs.filter(function(x){return x.platform==="apk";}).length,web=logs.filter(function(x){return x.platform!=="apk";}).length;
+      var apkEl=document.getElementById("accessApkCount"),webEl=document.getElementById("accessWebCount");
+      if(apkEl)apkEl.textContent=apk;if(webEl)webEl.textContent=web;
+      if(!logs.length){el.innerHTML='<div style="color:#94a3b8;text-align:center;padding:14px;font-size:11px;">Belum ada riwayat akses tercatat.</div>';return;}
+      function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+      el.innerHTML=logs.map(function(x){
+        var isApk=x.platform==="apk",dt=new Date(x.createdAt),time=isNaN(dt.getTime())?"-":dt.toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+        return '<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(148,163,184,.1);padding:9px 2px;">'+
+          '<div style="min-width:0;"><div style="font-size:11px;font-weight:800;color:#e2e8f0;">'+esc(x.namaLengkap||x.username)+'</div>'+
+          '<div style="font-size:10px;color:#94a3b8;margin-top:2px;">'+esc(x.username)+' · '+esc(x.device||"Perangkat")+'</div></div>'+
+          '<div style="text-align:right;flex-shrink:0;"><span style="display:inline-block;border-radius:6px;padding:2px 7px;font-size:9px;font-weight:800;background:'+(isApk?'rgba(16,185,129,.14)':'rgba(59,130,246,.14)')+';color:'+(isApk?'#6ee7b7':'#93c5fd')+';">'+(isApk?"APK":"WEB")+'</span><div style="font-size:9px;color:#64748b;margin-top:4px;">'+esc(time)+'</div></div></div>';
+      }).join("");
+    }).catch(function(e){el.innerHTML='<div style="color:#f87171;text-align:center;padding:12px;font-size:11px;">'+String(e.message||"Gagal memuat data")+'</div>';});
+}
+
 function kirimAktivitas(action,detail){
   if(!currentUsernameRaw&&!isAdmin)return;
   var uname=isAdmin?"admin":currentUsernameRaw;
@@ -5908,7 +5967,7 @@ function switchMainTab(tab){
   var ns=document.querySelectorAll("#navContainer .nav-item");for(var n=0;n<ns.length;n++){ns[n].classList.remove("active");ns[n].classList.add("text-gray-500");var ind=ns[n].querySelector(".nav-indicator");if(ind)ind.style.opacity="0"}
   if(_bnfInterval){clearInterval(_bnfInterval);_bnfInterval=null;}if(tab==="inventory"){$("inventoryPanel").classList.add("active");document.body.classList.remove("light-mode");activateNav("navInventory");setMarquee(true);kirimAktivitas("tab_inventory","Buka panel Inventory")}
   else if(tab==="expired"){$("expiredPanel").classList.add("active");document.body.classList.add("light-mode");activateNav("navExpired");setMarquee(false);lucide.createIcons();kirimAktivitas("tab_expired","Buka panel Expired")}
-  else if(tab==="logs"){$("logsPanel").classList.add("active");document.body.classList.remove("light-mode");activateNav("navLogs");setMarquee(false);loadMonitoringData();loadProductRequests();loadUserList();loadBarcodeNotFound();if(isAdmin)loadPwResetRequests();if(_bnfInterval)clearInterval(_bnfInterval);_bnfInterval=setInterval(loadBarcodeNotFound,180000);}
+  else if(tab==="logs"){$("logsPanel").classList.add("active");document.body.classList.remove("light-mode");activateNav("navLogs");setMarquee(false);loadMonitoringData();loadAccessMonitor();loadProductRequests();loadUserList();loadBarcodeNotFound();if(isAdmin)loadPwResetRequests();if(_bnfInterval)clearInterval(_bnfInterval);_bnfInterval=setInterval(loadBarcodeNotFound,180000);}
   else if(tab==="warehouseAdmin"){$("warehouseAdminPanel").classList.add("active");document.body.classList.remove("light-mode");activateNav("navWarehouseAdmin");setMarquee(false);whShowPage("dashboard");whLoadData();}
   else if(tab==="health"){$("healthPanel").classList.add("active");document.body.classList.remove("light-mode");activateNav("navHealth");setMarquee(false);renderCCCheckHistory();}
   else if(tab==="pop"){$("popPanel").classList.add("active");document.body.classList.remove("light-mode");activateNav("navPop");setMarquee(false);ensurePopLoaded().then(function(ok){if(ok)popInit();});}
