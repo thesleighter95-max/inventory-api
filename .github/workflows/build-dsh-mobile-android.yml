@@ -23,8 +23,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: mobile/pda-android/package.json
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -42,7 +40,7 @@ jobs:
 
       - name: Generate Android icon resources
         working-directory: mobile/pda-android
-        run: npx capacitor-assets generate --android --iconBackgroundColor '#07111f' --iconBackgroundColorDark '#07111f'
+        run: npx @capacitor/assets generate --android --iconBackgroundColor '#07111f' --iconBackgroundColorDark '#07111f'
 
       - name: Add Android platform
         working-directory: mobile/pda-android
