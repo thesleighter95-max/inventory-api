@@ -1,45 +1,54 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
 
 const root = new URL('../android/app/src/main/res/', import.meta.url);
-const variants = ['values', 'values-v31'];
+const valuesDir = new URL('values/', root);
+await mkdir(valuesDir, { recursive: true });
+
 const colorFile = new URL('values/colors.xml', root);
-await mkdir(new URL('values/', root), { recursive: true });
-let colors = '';
-try { colors = await readFile(colorFile, 'utf8'); } catch {}
+let colors;
+try {
+  colors = await readFile(colorFile, 'utf8');
+} catch {
+  colors = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n';
+}
 if (!colors.includes('name="dshLaunchBackground"')) {
-  if (!colors.includes('<resources')) colors = '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n';
-  colors = colors.replace('</resources>', '    <color name="dshLaunchBackground">#F33F50</color>\\n</resources>');
+  colors = colors.replace('</resources>', '    <color name="dshLaunchBackground">#F33F50</color>\n</resources>');
   await writeFile(colorFile, colors);
 }
 
-for (const variant of variants) {
+for (const variant of ['values', 'values-v31']) {
   const file = new URL(variant + '/styles.xml', root);
   let xml;
-  try { xml = await readFile(file, 'utf8'); } catch { continue; }
-
-  const styleMatch = xml.match(/<style\\s+name="AppTheme\\.NoActionBarLaunch"[^>]*>[\\s\\S]*?<\\/style>/);
-  if (!styleMatch) {
-    console.warn('Launch theme not found in', variant, '- left unchanged');
+  try {
+    xml = await readFile(file, 'utf8');
+  } catch {
+    console.log('No styles.xml in', variant, '- skipped');
     continue;
   }
 
-  let style = styleMatch[0];
-  const ensureItem = (name, value) => {
-    const re = new RegExp('<item\\\\s+name="' + name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '"[^>]*>[\\s\\S]*?<\\/item>');
-    if (re.test(style)) style = style.replace(re, '<item name="' + name + '">' + value + '</item>');
-    else style = style.replace('</style>', '        <item name="' + name + '">' + value + '</item>\\n    </style>');
-  };
+  const match = xml.match(/<style\s+name="AppTheme\.NoActionBarLaunch"[^>]*>[\s\S]*?<\/style>/);
+  if (!match) {
+    console.warn('AppTheme.NoActionBarLaunch not found in', variant);
+    continue;
+  }
+
+  let style = match[0];
+  function setItem(name, value) {
+    const itemPattern = new RegExp('<item\\s+name="' + name + '"[^>]*>[\\s\\S]*?<\\/item>');
+    const item = '<item name="' + name + '">' + value + '</item>';
+    if (itemPattern.test(style)) style = style.replace(itemPattern, item);
+    else style = style.replace('</style>', '        ' + item + '\n    </style>');
+  }
 
   if (variant === 'values') {
-    ensureItem('android:windowBackground', '@color/dshLaunchBackground');
-    ensureItem('android:statusBarColor', '@color/dshLaunchBackground');
-    ensureItem('android:navigationBarColor', '@color/dshLaunchBackground');
+    setItem('android:windowBackground', '@color/dshLaunchBackground');
+    setItem('android:statusBarColor', '@color/dshLaunchBackground');
+    setItem('android:navigationBarColor', '@color/dshLaunchBackground');
   } else {
-    ensureItem('windowSplashScreenBackground', '@color/dshLaunchBackground');
-    ensureItem('postSplashScreenTheme', '@style/AppTheme.NoActionBar');
+    setItem('windowSplashScreenBackground', '@color/dshLaunchBackground');
+    setItem('postSplashScreenTheme', '@style/AppTheme.NoActionBar');
   }
-  xml = xml.replace(styleMatch[0], style);
-  await writeFile(file, xml);
-  console.log('Patched DSH coral launch theme:', variant);
+
+  await writeFile(file, xml.replace(match[0], style));
+  console.log('Patched immediate coral launch background:', variant);
 }
