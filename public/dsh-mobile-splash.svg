@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2732" height="2732" viewBox="0 0 1080 1080">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#ff5965"/><stop offset="1" stop-color="#e51f37"/></linearGradient>
+ <linearGradient id="wave" x2="1" y2="1"><stop stop-color="#ff6b70"/><stop offset="1" stop-color="#d91430"/></linearGradient>
+</defs>
+<rect width="1080" height="1080" fill="url(#bg)"/>
+<path d="M0 455 Q280 385 540 455 T1080 430 V720 H0Z" fill="#ff7278" opacity=".22"/>
+<!-- shelves -->
+<g transform="translate(850 125)" fill="#f7d5ad" stroke="#633b40" stroke-width="8">
+ <path d="M0 0V410 M190 0V410 M0 115H190 M0 250H190 M0 385H190" fill="none"/>
+ <rect x="18" y="42" width="65" height="65" rx="5"/><rect x="102" y="42" width="65" height="65" rx="5"/>
+ <rect x="18" y="175" width="65" height="65" rx="5"/><rect x="102" y="175" width="65" height="65" rx="5"/>
+ <rect x="18" y="290" width="65" height="88" rx="5"/><rect x="102" y="290" width="65" height="88" rx="5"/>
+</g>
+<!-- left staff -->
+<g stroke="#342c3b" stroke-width="8" stroke-linejoin="round">
+ <path d="M70 410 Q78 310 170 300 Q260 300 280 410 L300 590H55Z" fill="#252b40"/>
+ <path d="M98 390 Q165 350 235 390 L260 565H80Z" fill="#fff"/>
+ <path d="M90 255 Q105 145 205 160 Q275 180 270 290 Q245 345 160 340 Q90 320 90 255Z" fill="#262333"/>
+ <ellipse cx="178" cy="255" rx="72" ry="82" fill="#f1b18e"/>
+ <path d="M107 250 Q115 165 205 172 Q255 180 265 260 Q225 220 185 230 Q145 250 107 250Z" fill="#262333"/>
+ <path d="M132 250h15 M195 250h15" stroke-width="10" stroke-linecap="round"/>
+ <path d="M160 295q20 18 40 0" fill="none"/>
+ <path d="M95 440L38 500" stroke="#f1b18e" stroke-width="22" stroke-linecap="round"/>
+ <rect x="8" y="470" width="75" height="90" rx="8" fill="#d9a36d"/>
+ <path d="M22 492h48m-48 15h48m-48 15h48" stroke="#fff" stroke-width="5"/>
+ <path d="M85 425L50 370" stroke="#f1b18e" stroke-width="20" stroke-linecap="round"/>
+ <rect x="24" y="325" width="48" height="55" rx="12" fill="#33394d"/>
+ <path d="M36 337h25" stroke="#ff334b" stroke-width="8"/>
+</g>
+<!-- center staff -->
+<g stroke="#342c3b" stroke-width="8" stroke-linejoin="round">
+ <path d="M345 410Q365 310 465 305Q565 305 595 420L620 600H320Z" fill="#fff"/>
+ <path d="M390 410L465 470L535 410" fill="#ef3d4d"/>
+ <ellipse cx="465" cy="245" rx="86" ry="100" fill="#f1b18e"/>
+ <path d="M380 238Q370 125 478 125Q565 130 558 240L530 210Q475 175 420 220L400 255Z" fill="#382c30"/>
+ <path d="M430 245h15 M485 245h15" stroke-width="10" stroke-linecap="round"/>
+ <path d="M445 290q24 22 48 0" fill="none"/>
+ <rect x="375" y="425" width="190" height="135" rx="15" fill="#30384c"/>
+ <rect x="390" y="440" width="160" height="105" rx="8" fill="#b9d4df"/>
+ <path d="M420 475h100 M420 500h75" stroke="#526a7a" stroke-width="8"/>
+</g>
+<!-- right staff -->
+<g stroke="#342c3b" stroke-width="8" stroke-linejoin="round">
+ <path d="M650 415Q675 325 760 320Q850 325 865 430L875 590H635Z" fill="#fff"/>
+ <path d="M660 205Q755 135 850 205L845 235H660Z" fill="#29344b"/>
+ <ellipse cx="755" cy="265" rx="70" ry="82" fill="#f1b18e"/>
+ <path d="M680 260Q685 175 765 175Q830 180 835 255Q780 220 735 235Z" fill="#342b31"/>
+ <path d="M720 260h12 M775 260h12" stroke-width="9" stroke-linecap="round"/>
+ <path d="M735 300q20 18 40 0" fill="none"/>
+ <path d="M830 420L900 345" stroke="#f1b18e" stroke-width="22" stroke-linecap="round"/>
+ <rect x="880" y="300" width="100" height="130" rx="8" fill="#f8f4e8"/>
+ <path d="M900 330l12 12 25-28m-37 60l12 12 25-28" fill="none" stroke="#36a783" stroke-width="8"/>
+</g>
+<path d="M0 610Q260 540 540 625T1080 600V1080H0Z" fill="url(#wave)"/>
+<text x="540" y="755" text-anchor="middle" font-family="Arial,sans-serif" font-size="150" font-weight="900" letter-spacing="-12" fill="#fff">DSH</text>
+<path d="M300 780Q540 835 780 770" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+<text x="540" y="850" text-anchor="middle" font-family="Arial,sans-serif" font-size="58" font-weight="800" letter-spacing="2" fill="#fff">DSH MOBILE</text>
+<path d="M230 880H850" stroke="#ffcbd0" stroke-width="4" opacity=".8"/>
+<text x="540" y="930" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" letter-spacing="7" fill="#fff">DIGITAL SYSTEM HYBRID</text>
+<circle cx="540" cy="1000" r="23" fill="none" stroke="#fff" stroke-width="8" opacity=".9"/>
+</svg>
