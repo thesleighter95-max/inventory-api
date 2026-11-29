@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - 'mobile/pda-android/**'
+      - 'public/index.html'
+      - 'public/dsh-mobile-splash.svg'
       - '.github/workflows/build-dsh-mobile-android.yml'
     branches:
       - mobile/pda-mini-android
