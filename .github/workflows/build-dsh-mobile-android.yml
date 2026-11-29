@@ -46,6 +46,13 @@ jobs:
         working-directory: mobile/pda-android
         run: npx cap add android
 
+      - name: Configure Firebase Cloud Messaging
+        working-directory: mobile/pda-android
+        run: |
+          test -f google-services.json || { echo "google-services.json tidak ditemukan"; exit 1; }
+          mkdir -p android/app
+          cp google-services.json android/app/google-services.json
+
       - name: Add Android camera permission
         working-directory: mobile/pda-android
         run: node scripts/patch-android-manifest.mjs
