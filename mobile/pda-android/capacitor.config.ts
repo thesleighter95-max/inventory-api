@@ -11,6 +11,9 @@ const config: CapacitorConfig = {
     allowNavigation: ['pda-mini-mataram.vercel.app']
   },
   plugins: {
+    PushNotifications: {
+      presentationOptions: ["badge", "sound", "alert"]
+    },
     SplashScreen: {
       launchAutoHide: true,
       launchShowDuration: 30000,
