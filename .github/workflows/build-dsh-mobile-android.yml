@@ -58,6 +58,10 @@ jobs:
         working-directory: mobile/pda-android
         run: npx cap sync android
 
+      - name: Apply native coral splash theme
+        working-directory: mobile/pda-android
+        run: npm run android:splash
+
       - name: Build release APK
         working-directory: mobile/pda-android/android
         run: ./gradlew assembleRelease --no-daemon
