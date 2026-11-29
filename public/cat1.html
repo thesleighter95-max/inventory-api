@@ -132,7 +132,10 @@
  document.getElementById("resetMetric").addEventListener("click",()=>{selector.value="net";refresh();});
  selector.value="net";
  markMetricCells();
- refresh();
+ // Jangan render periode fallback sebelum timestamp Setting selesai dibaca.
+ // loadSheetData() akan memanggil refresh() setelah tanggal H-1 ditentukan.
+ period.textContent="Memuat periode data...";
+ title.textContent="Memuat laporan Cat1...";
  loadSheetData();
  // Periode hanya berubah ketika header sumber Google Sheets sudah menerbitkan periode baru.
  setInterval(loadSheetData,300000);
