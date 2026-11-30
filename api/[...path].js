@@ -327,7 +327,7 @@ export default async function handler(req, res) {
     if (path === "/cat1-history" || path.startsWith("/cat1-history/")) {
       if (method !== "GET") return send({ success: false, message: "Method not allowed." }, 405);
 
-      const baseUrl = String(process.env.CAT1_HISTORY_BASE_URL || "").trim().replace(/\\/+$/, "");
+      const baseUrl = String(process.env.CAT1_HISTORY_BASE_URL || "").trim().replace(/\/+$/, "");
       const token = String(process.env.CAT1_HISTORY_TOKEN || "").trim();
       if (!baseUrl || !token) {
         return send({ success: false, message: "CAT1_HISTORY_BASE_URL atau CAT1_HISTORY_TOKEN belum diatur di Vercel." }, 503);
@@ -340,7 +340,7 @@ export default async function handler(req, res) {
         upstreamPath = "/api/cat1/latest";
       } else if (path === "/cat1-history/snapshot") {
         const reportDate = String(query.date || "");
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(reportDate)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(reportDate)) {
           return send({ success: false, message: "Parameter date wajib berformat YYYY-MM-DD." }, 400);
         }
         upstreamPath = "/api/cat1/snapshot?date=" + encodeURIComponent(reportDate);
