@@ -710,7 +710,7 @@ async function driveApi(accessToken,url,options={}){
       const session = verifyPdaSession(token);
       if (!session || session.role !== "user") return send({ success: false, message: "Unauthorized" }, 401);
       const photoDataUrl = String(body.photoDataUrl || "");
-      if (!/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photoDataUrl) || photoDataUrl.length > 900000) {
+      if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photoDataUrl) || photoDataUrl.length > 900000) {
         return send({ success: false, message: "Format foto tidak valid atau ukuran terlalu besar." }, 400);
       }
       const gasUrl = process.env.DSH_SECURITY_PHOTO_GAS_URL || "";
