@@ -1666,6 +1666,7 @@ body:has(#mainApp > .dsh-embedded-panel.active) { padding:0 !important; }
       <div>
         <label class="text-xs font-semibold text-gray-400 block mb-2 uppercase tracking-wider">Password</label>
         <div class="pwd-wrapper"><input id="password" type="password" placeholder="Masukkan password" class="w-full input-pro rounded-xl px-4 py-3.5 text-white placeholder-gray-600 focus:outline-none" onkeypress="if(event.key==='Enter')login()"><button id="eyePassword" class="pwd-eye-btn" type="button" onclick="togglePwdVisibility('password','eyePassword')"><svg style="width:16px;height:16px" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg></button></div>
+        <div id="dshRememberLoginBox" style="display:none;margin-top:12px;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#94a3b8"><label style="display:flex;align-items:center;gap:8px"><input id="dshRememberLogin" type="checkbox" style="width:16px;height:16px;accent-color:#6366f1"> Ingat data login di perangkat ini</label><button type="button" onclick="dshLoadSavedLogin()" style="color:#a5b4fc;text-decoration:underline">Gunakan data tersimpan</button></div>
       </div>
       <button type="button" id="btnLogin" onclick="login();return false;" class="w-full text-white font-semibold py-3.5 rounded-xl transition-all duration-300 active:scale-[0.98] shadow-lg cursor-pointer relative z-10 mt-2" style="background-color:#6366f1;pointer-events:auto;">Masuk ke DSH</button>
       <p id="loginError" class="text-red-400 text-center text-xs font-medium mt-3"></p>
@@ -4008,6 +4009,7 @@ var lastFoundItem=null;window._multiItems=[];submitCount=0;submitSessionLog=[];i
    SESSION PERSISTENCE — auto-restore login saat refresh
    ===================================================== */
 var SESSION_KEY="inv_sess_v1";
+try{if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",dshInitRememberLogin);else dshInitRememberLogin();}catch(e){}
 var DSH_IS_ANDROID_APP=!!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform());
 var SESSION_TTL=DSH_IS_ANDROID_APP?7*24*60*60*1000:8*60*60*1000; // APK 7 hari, browser tetap 8 jam
 
@@ -4382,6 +4384,26 @@ function doUserLogin(namaLengkap,user,accessToken){
     } else { fallbackIP(); }
   })(user);
 }
+var DSH_BIOMETRIC_SERVER="https://pda-mini-mataram.vercel.app";
+function dshNativeBiometric(){try{return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NativeBiometric||null;}catch(e){return null;}}
+function dshInitRememberLogin(){if(!DSH_IS_ANDROID_APP)return;var box=$("dshRememberLoginBox");if(box)box.style.display="flex";}
+function dshSaveLoginCredentials(username,password){
+  if(!DSH_IS_ANDROID_APP)return;var plugin=dshNativeBiometric();if(!plugin)return;
+  if($("dshRememberLogin")&&$("dshRememberLogin").checked){plugin.setCredentials({username:username,password:password,server:DSH_BIOMETRIC_SERVER}).catch(function(e){console.warn("Gagal menyimpan data login aman:",e);});}
+  else{plugin.deleteCredentials({server:DSH_BIOMETRIC_SERVER}).catch(function(){});}
+}
+function dshLoadSavedLogin(){
+  if(!DSH_IS_ANDROID_APP)return;var plugin=dshNativeBiometric(),err=$("loginError");
+  if(!plugin){if(err)err.innerText="Fitur penyimpanan aman belum tersedia di APK ini.";return;}
+  plugin.isCredentialsSaved({server:DSH_BIOMETRIC_SERVER}).then(function(result){
+    if(!result||!result.isSaved){if(err)err.innerText="Belum ada data login yang tersimpan.";return;}
+    return plugin.verifyIdentity({reason:"Verifikasi untuk mengisi data login DSH",title:"Login DSH"}).then(function(){return plugin.getCredentials({server:DSH_BIOMETRIC_SERVER});}).then(function(credentials){
+      $("username").value=credentials.username||"";$("password").value=credentials.password||"";
+      if($("dshRememberLogin"))$("dshRememberLogin").checked=true;
+      if(err)err.innerText="Data login berhasil diisi. Tekan Masuk ke DSH.";
+    });
+  }).catch(function(e){console.warn("Gagal mengambil data login aman:",e);if(err)err.innerText="Verifikasi biometrik dibatalkan atau gagal.";});
+}
 function login(){
   var user=$("username").value.trim();
   var pass=$("password").value.trim();
@@ -4399,7 +4421,7 @@ function login(){
   fetch(API_BASE_URL+"/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:user,password:pass,clientPlatform:DSH_IS_ANDROID_APP?"android":"web"})})
     .then(function(r){return r.json().then(function(d){return{status:r.status,data:d}})})
     .then(function(res){
-      if(res.data.success){doUserLogin(res.data.namaLengkap||user,user,res.data.accessToken||"");return}
+      if(res.data.success){dshSaveLoginCredentials(user,pass);doUserLogin(res.data.namaLengkap||user,user,res.data.accessToken||"");return}
       if(res.data.suspended){errorEl.innerText="Akun Anda ditangguhkan oleh admin.";return}
       if(res.data.notFound){
         getCSVFresh(LOGIN_URL).then(function(data){
@@ -4407,7 +4429,7 @@ function login(){
           for(var i=1;i<data.length;i++){
             if(data[i][0]==user&&data[i][1]==pass){
               var namaLengkap=(data[i][2]&&data[i][2].length>0)?data[i][2]:user;
-              doUserLogin(namaLengkap,user);return;
+              dshSaveLoginCredentials(user,pass);doUserLogin(namaLengkap,user);return;
             }
           }
           errorEl.innerText="Login gagal! User tidak ditemukan.";
@@ -4420,7 +4442,7 @@ function login(){
         for(var i=1;i<data.length;i++){
           if(data[i][0]==user&&data[i][1]==pass){
             var namaLengkap=(data[i][2]&&data[i][2].length>0)?data[i][2]:user;
-            doUserLogin(namaLengkap,user);return;
+            dshSaveLoginCredentials(user,pass);doUserLogin(namaLengkap,user);return;
           }
         }
         errorEl.innerText="Login gagal! User tidak ditemukan.";
