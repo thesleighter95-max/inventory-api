@@ -36,6 +36,7 @@ import android.location.LocationManager;
 import android.os.Bundle;
 import android.provider.Settings;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
@@ -47,19 +48,33 @@ public class MainActivity extends BridgeActivity {
     private static final String ASKED_BEFORE = "asked_location_before";
     private boolean gateStarted = false;
     private boolean settingsDialogVisible = false;
+    private boolean gatePassed = false;
+    private OnBackPressedCallback gateBackCallback;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         gateStarted = true;
+        gateBackCallback = new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                // Abaikan tombol Back sampai izin lokasi dan layanan lokasi siap.
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, gateBackCallback);
         enforceLocationGate();
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        if (gateStarted && hasLocationPermission() && !isLocationEnabled()) {
-            showLocationServicesDialog();
+        if (!gateStarted) return;
+        if (hasLocationPermission() && isLocationEnabled()) {
+            gatePassed = true;
+            if (gateBackCallback != null) gateBackCallback.setEnabled(false);
+        } else {
+            gatePassed = false;
+            if (gateBackCallback != null) gateBackCallback.setEnabled(true);
+            if (hasLocationPermission()) showLocationServicesDialog();
         }
     }
 
@@ -84,6 +99,7 @@ public class MainActivity extends BridgeActivity {
     private void enforceLocationGate() {
         if (hasLocationPermission()) {
             if (!isLocationEnabled()) showLocationServicesDialog();
+            else { gatePassed = true; if (gateBackCallback != null) gateBackCallback.setEnabled(false); }
             return;
         }
 
@@ -125,6 +141,7 @@ public class MainActivity extends BridgeActivity {
 
         if (hasLocationPermission()) {
             if (!isLocationEnabled()) showLocationServicesDialog();
+            else { gatePassed = true; if (gateBackCallback != null) gateBackCallback.setEnabled(false); }
         } else {
             finishAndRemoveTask();
         }
