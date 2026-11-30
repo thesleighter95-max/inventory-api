@@ -703,6 +703,33 @@ async function driveApi(accessToken,url,options={}){
       return send({ success: true });
     }
 
+    // Security photo for stock scanner. Upload is proxied to Apps Script; credentials stay server-side.
+    if (path === "/security-photo" && method === "POST") {
+      const authHeader = String(req.headers.authorization || "");
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+      const session = verifyPdaSession(token);
+      if (!session || session.role !== "user") return send({ success: false, message: "Unauthorized" }, 401);
+      const photoDataUrl = String(body.photoDataUrl || "");
+      if (!/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photoDataUrl) || photoDataUrl.length > 900000) {
+        return send({ success: false, message: "Format foto tidak valid atau ukuran terlalu besar." }, 400);
+      }
+      const gasUrl = process.env.DSH_SECURITY_PHOTO_GAS_URL || "";
+      const bridgeSecret = process.env.DSH_SECURITY_PHOTO_SECRET || "";
+      if (!gasUrl || !bridgeSecret) return send({ success: false, message: "Penyimpanan foto keamanan belum dikonfigurasi admin." }, 503);
+      const upstream = await fetch(gasUrl, {
+        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "saveSecurityPhoto", bridgeSecret, photoDataUrl,
+          username: String(session.sub), namaLengkap: String(session.name || session.sub),
+          device: String(body.device || req.headers["user-agent"] || "").slice(0, 180),
+          capturedAt: new Date().toISOString()
+        }), redirect: "follow"
+      });
+      const result = await upstream.json();
+      if (!upstream.ok || !result || result.ok !== true) throw new Error(result && result.message ? result.message : "Google Drive menolak penyimpanan foto.");
+      return send({ success: true, fileId: result.fileId || null });
+    }
+
     // Device/source access monitor. Client classification is informational, not a security boundary.
     if (path === "/access-monitor" && method === "POST") {
       const authHeader = String(req.headers.authorization || "");
