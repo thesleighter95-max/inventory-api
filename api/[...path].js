@@ -323,6 +323,50 @@ export default async function handler(req, res) {
   const send = (data, status = 200) => res.status(status).json(data);
 
   try {
+    // Cat1 History read-only proxy. Rahasia upstream hanya dibaca di server Vercel.
+    if (path === "/cat1-history" || path.startsWith("/cat1-history/")) {
+      if (method !== "GET") return send({ success: false, message: "Method not allowed." }, 405);
+
+      const baseUrl = String(process.env.CAT1_HISTORY_BASE_URL || "").trim().replace(/\\/+$/, "");
+      const token = String(process.env.CAT1_HISTORY_TOKEN || "").trim();
+      if (!baseUrl || !token) {
+        return send({ success: false, message: "CAT1_HISTORY_BASE_URL atau CAT1_HISTORY_TOKEN belum diatur di Vercel." }, 503);
+      }
+
+      let upstreamPath = "";
+      if (path === "/cat1-history/dates") {
+        upstreamPath = "/api/cat1/dates";
+      } else if (path === "/cat1-history/latest") {
+        upstreamPath = "/api/cat1/latest";
+      } else if (path === "/cat1-history/snapshot") {
+        const reportDate = String(query.date || "");
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(reportDate)) {
+          return send({ success: false, message: "Parameter date wajib berformat YYYY-MM-DD." }, 400);
+        }
+        upstreamPath = "/api/cat1/snapshot?date=" + encodeURIComponent(reportDate);
+      } else {
+        return send({ success: false, message: "Cat1 History endpoint not found." }, 404);
+      }
+
+      try {
+        const upstream = await fetch(baseUrl + upstreamPath, {
+          method: "GET",
+          headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+          cache: "no-store",
+          signal: AbortSignal.timeout(15000)
+        });
+        const raw = await upstream.text();
+        let payload;
+        try { payload = raw ? JSON.parse(raw) : {}; }
+        catch { payload = { success: false, message: "Respons Cat1 History bukan JSON." }; }
+        res.setHeader("Cache-Control", "no-store, max-age=0");
+        return send(payload, upstream.status);
+      } catch (proxyError) {
+        console.error("Cat1 History proxy:", proxyError);
+        return send({ success: false, message: "Server Cat1 History tidak dapat dijangkau." }, 502);
+      }
+    }
+
 const WAREHOUSE_GOOGLE_TOKEN_KEY = "pda-mini-warehouse-google-oauth-token.json";
 function warehouseOAuthRedirectUri(){
   return process.env.GOOGLE_OAUTH_REDIRECT_URI || "https://pda-mini-mataram.vercel.app/api/warehouse-google-oauth/callback";
