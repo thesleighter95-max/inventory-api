@@ -6135,7 +6135,7 @@ function dshCaptureSecurityPhoto(){
       var dataUrl=canvas.toDataURL("image/jpeg",0.62);
       stream.getTracks().forEach(function(t){t.stop();});stream=null;video.srcObject=null;
       return fetch("/api/security-photo",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({photoDataUrl:dataUrl,device:(navigator.userAgent||"").slice(0,180)})}).then(function(r){return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(parseErr){throw new Error("API mengembalikan respons bukan JSON (HTTP "+r.status+"). Periksa deployment API Vercel.")}if(!r.ok||!d.success)throw new Error("Upload foto gagal (HTTP "+r.status+"): "+(d.message||d.detail||"Respons server tidak berhasil."));return d;});});
-    .then(resolve).catch(function(e){if(stream)stream.getTracks().forEach(function(t){t.stop();});video.srcObject=null;reject(e);});
+    }).then(resolve).catch(function(e){if(stream)stream.getTracks().forEach(function(t){t.stop();});video.srcObject=null;reject(e);});
   });
 }
 function startScan(){
