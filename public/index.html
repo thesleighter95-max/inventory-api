@@ -5538,7 +5538,7 @@ function deleteBarcodeLog(barcode){
       else showToast('Gagal: '+(d.message||'error'),'error');
     }).catch(function(){showToast('Error koneksi','error');});
 }
-function logout(){sessionClear();showHomePage()}
+function logout(){sessionClear();if(DSH_IS_ANDROID_APP){var p=dshNativeBiometric();if(p)p.deleteCredentials({server:DSH_BIOMETRIC_SERVER}).catch(function(){});}showHomePage()}
 function setMarquee(show){var m=$("marqueeBar");if(m)m.style.display=show?"flex":"none";}
 
 function toggleDashboardSubmenu(){
