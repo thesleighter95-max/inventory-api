@@ -4399,11 +4399,13 @@ function dshSaveLoginCredentials(username,password){
     .then(function(result){
       if(!result||!result.isSaved)throw new Error("Plugin tidak mengonfirmasi penyimpanan kredensial.");
       if(err)err.innerText="Data login aman tersimpan di perangkat.";
+      if(typeof showToast==="function")showToast("Data login aman tersimpan di perangkat.","success");
       return true;
     })
     .catch(function(e){
       console.error("Gagal menyimpan data login aman:",e);
       if(err)err.innerText="Login berhasil, tetapi data login gagal disimpan: "+(e&&e.message?e.message:"periksa izin/perangkat");
+      if(typeof showToast==="function")showToast("Login berhasil, tetapi data login gagal disimpan.","error");
       return false;
     });
 }
