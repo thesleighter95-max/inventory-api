@@ -4386,7 +4386,7 @@ function doUserLogin(namaLengkap,user,accessToken){
 }
 var DSH_BIOMETRIC_SERVER="https://pda-mini-mataram.vercel.app";
 function dshNativeBiometric(){try{return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NativeBiometric||null;}catch(e){return null;}}
-function dshInitRememberLogin(){if(!DSH_IS_ANDROID_APP)return;var box=$("dshRememberLoginBox");if(box)box.style.display="flex";}
+function dshInitRememberLogin(){if(!DSH_IS_ANDROID_APP)return;var box=$("dshRememberLoginBox"),checkbox=$("dshRememberLogin"),plugin=dshNativeBiometric();if(box)box.style.display="flex";if(plugin&&checkbox){plugin.isCredentialsSaved({server:DSH_BIOMETRIC_SERVER}).then(function(result){checkbox.checked=!!(result&&result.isSaved);}).catch(function(e){console.warn("Status Ingat Saya tidak dapat dibaca:",e);});}}
 function dshSaveLoginCredentials(username,password){
   if(!DSH_IS_ANDROID_APP)return Promise.resolve(false);
   var plugin=dshNativeBiometric(),err=$("loginError");
@@ -5555,7 +5555,7 @@ function deleteBarcodeLog(barcode){
       else showToast('Gagal: '+(d.message||'error'),'error');
     }).catch(function(){showToast('Error koneksi','error');});
 }
-function logout(){sessionClear();if(DSH_IS_ANDROID_APP){var p=dshNativeBiometric();if(p)p.deleteCredentials({server:DSH_BIOMETRIC_SERVER}).catch(function(){});}showHomePage()}
+function logout(){sessionClear();/* Kredensial Ingat Saya tetap disimpan di Android Keystore. Penghapusan dilakukan saat pengguna menonaktifkan checkbox dan login kembali. */showHomePage()}
 function setMarquee(show){var m=$("marqueeBar");if(m)m.style.display=show?"flex":"none";}
 
 function toggleDashboardSubmenu(){
