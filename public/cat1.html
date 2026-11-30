@@ -65,6 +65,8 @@
      liveData={headers:rows[1],rows:rows.slice(2).filter(r=>r.some(v=>v.trim()!==""))};
      liveReportDate=toISODate(timestampTarget);
      reportEndDate=timestampTarget;
+     const periodStart=new Date(timestampTarget.getFullYear(),timestampTarget.getMonth(),1);
+     period.textContent=pad(periodStart.getDate())+"-"+pad(timestampTarget.getDate())+" "+month(timestampTarget)+" "+timestampTarget.getFullYear();
      const dateInput=document.getElementById("historyDate");
      if(!dateInput.value||!displayedDate)dateInput.value=liveReportDate;
      await loadAvailableHistoryDates();
