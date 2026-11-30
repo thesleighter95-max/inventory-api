@@ -115,7 +115,6 @@ public class MainActivity extends BridgeActivity {
                     LOCATION_PERMISSION_REQUEST
                 );
             })
-            .setNegativeButton("Keluar", (dialog, which) -> finishAndRemoveTask())
             .show();
     }
 
