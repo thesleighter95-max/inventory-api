@@ -4008,7 +4008,8 @@ var lastFoundItem=null;window._multiItems=[];submitCount=0;submitSessionLog=[];i
    SESSION PERSISTENCE — auto-restore login saat refresh
    ===================================================== */
 var SESSION_KEY="inv_sess_v1";
-var SESSION_TTL=8*60*60*1000; // 8 jam
+var DSH_IS_ANDROID_APP=!!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform());
+var SESSION_TTL=DSH_IS_ANDROID_APP?7*24*60*60*1000:8*60*60*1000; // APK 7 hari, browser tetap 8 jam
 
 function sessionSave(nama,user,admin,accessToken){
   try{
@@ -4395,7 +4396,7 @@ function login(){
     return;
   }
   if(_maintenanceActive){errorEl.innerText="Sistem sedang dalam pemeliharaan. Hubungi admin.";return}
-  fetch(API_BASE_URL+"/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:user,password:pass})})
+  fetch(API_BASE_URL+"/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:user,password:pass,clientPlatform:DSH_IS_ANDROID_APP?"android":"web"})})
     .then(function(r){return r.json().then(function(d){return{status:r.status,data:d}})})
     .then(function(res){
       if(res.data.success){doUserLogin(res.data.namaLengkap||user,user,res.data.accessToken||"");return}
