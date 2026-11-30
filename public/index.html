@@ -4009,9 +4009,9 @@ var lastFoundItem=null;window._multiItems=[];submitCount=0;submitSessionLog=[];i
    SESSION PERSISTENCE — auto-restore login saat refresh
    ===================================================== */
 var SESSION_KEY="inv_sess_v1";
-try{if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",dshInitRememberLogin);else dshInitRememberLogin();}catch(e){}
 var DSH_IS_ANDROID_APP=!!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform());
 var SESSION_TTL=DSH_IS_ANDROID_APP?7*24*60*60*1000:8*60*60*1000; // APK 7 hari, browser tetap 8 jam
+try{if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",dshInitRememberLogin);else dshInitRememberLogin();}catch(e){}
 
 function sessionSave(nama,user,admin,accessToken){
   try{
