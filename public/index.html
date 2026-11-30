@@ -6138,18 +6138,26 @@ function dshCaptureSecurityPhoto(){
     }).then(resolve).catch(function(e){if(stream)stream.getTracks().forEach(function(t){t.stop();});video.srcObject=null;reject(e);});
   });
 }
+function dshOpenStockScanner(){
+  var rd=$("reader");rd.classList.add("active");rd.innerHTML="";
+  var ls=document.createElement("div");ls.className="scanner-laser";rd.appendChild(ls);
+  scanner=new Html5Qrcode("reader");
+  var fmt=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.ITF,Html5QrcodeSupportedFormats.CODE_93];
+  var cfg={fps:10,qrbox:function(vw,vh){var s=Math.floor(Math.min(vw,vh)*0.8);return{width:s,height:s/2}},aspectRatio:1.0,formatsToSupport:fmt};
+  scanner.start({facingMode:"environment"},cfg,function(dt){$("barcode").value=dt;if(navigator.vibrate)navigator.vibrate(100);scanner.stop().then(function(){rd.classList.remove("active");cariBarang()})}).catch(function(e){console.error("Scanner:",e);rd.classList.remove("active");showToast("Kamera belakang gagal dibuka: "+e.message,"error")});
+}
 function startScan(){
   if(isAdmin){showToast("Scanner stok hanya tersedia untuk akun pengguna.","error");return;}
+  var sess=sessionLoad(),token=sess&&sess.t;
+  if(!token){showToast("Sesi login tidak valid. Silakan login ulang.","error");return;}
+  var verifiedKey="DSH_SECURITY_PHOTO_DONE_"+token;
+  try{if(localStorage.getItem(verifiedKey)==="1"){dshOpenStockScanner();return;}}catch(storageError){}
   var accepted=window.confirm("Izinkan kamera/scanner untuk diaktifkan agar memvalidasi data.");
   if(!accepted)return;
   var rd=$("reader");rd.classList.add("active");rd.innerHTML='<div style="padding:18px;text-align:center;font-size:13px;color:#94a3b8">Memverifikasi kamera dan menyimpan foto keamanan...</div>';
   dshCaptureSecurityPhoto().then(function(){
-    rd.innerHTML="";
-    var ls=document.createElement("div");ls.className="scanner-laser";rd.appendChild(ls);
-    scanner=new Html5Qrcode("reader");
-    var fmt=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.ITF,Html5QrcodeSupportedFormats.CODE_93];
-    var cfg={fps:10,qrbox:function(vw,vh){var s=Math.floor(Math.min(vw,vh)*0.8);return{width:s,height:s/2}},aspectRatio:1.0,formatsToSupport:fmt};
-    scanner.start({facingMode:"environment"},cfg,function(dt){$("barcode").value=dt;if(navigator.vibrate)navigator.vibrate(100);scanner.stop().then(function(){rd.classList.remove("active");cariBarang()})}).catch(function(e){console.error("Scanner:",e);rd.classList.remove("active");showToast("Kamera belakang gagal dibuka: "+e.message,"error")});
+    try{localStorage.setItem(verifiedKey,"1");}catch(storageError){}
+    dshOpenStockScanner();
   }).catch(function(e){rd.classList.remove("active");rd.innerHTML="";showToast("Verifikasi kamera gagal. Scanner tidak dibuka: "+e.message,"error");});
 }
 function stopScanner(){if(scanner&&scanner.isScanning)scanner.stop().then(function(){$("reader").classList.remove("active");$("reader").innerHTML=""}).catch(function(e){console.error(e)})}
