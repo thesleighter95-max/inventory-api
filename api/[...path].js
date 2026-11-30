@@ -716,17 +716,29 @@ async function driveApi(accessToken,url,options={}){
       const gasUrl = process.env.DSH_SECURITY_PHOTO_GAS_URL || "";
       const bridgeSecret = process.env.DSH_SECURITY_PHOTO_SECRET || "";
       if (!gasUrl || !bridgeSecret) return send({ success: false, message: "Penyimpanan foto keamanan belum dikonfigurasi admin." }, 503);
-      const upstream = await fetch(gasUrl, {
-        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "saveSecurityPhoto", bridgeSecret, photoDataUrl,
-          username: String(session.sub), namaLengkap: String(session.name || session.sub),
-          device: String(body.device || req.headers["user-agent"] || "").slice(0, 180),
-          capturedAt: new Date().toISOString()
-        }), redirect: "follow"
-      });
-      const result = await upstream.json();
-      if (!upstream.ok || !result || result.ok !== true) throw new Error(result && result.message ? result.message : "Google Drive menolak penyimpanan foto.");
+      let upstream;
+      try {
+        upstream = await fetch(gasUrl, {
+          method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "saveSecurityPhoto", bridgeSecret, photoDataUrl,
+            username: String(session.sub), namaLengkap: String(session.name || session.sub),
+            device: String(body.device || req.headers["user-agent"] || "").slice(0, 180),
+            capturedAt: new Date().toISOString()
+          }), redirect: "follow"
+        });
+      } catch (networkError) {
+        return send({ success: false, message: "Vercel tidak dapat menghubungi Google Apps Script: " + String(networkError.message || networkError) }, 502);
+      }
+      const responseText = await upstream.text();
+      let result;
+      try { result = JSON.parse(responseText); }
+      catch (parseError) {
+        return send({ success: false, message: "Respons Apps Script bukan JSON (HTTP " + upstream.status + "). Pastikan Web App sudah di-deploy dengan akses Anyone dan URL /exec yang benar. Respons: " + responseText.slice(0, 180).replace(/<[^>]*>/g, " ") }, 502);
+      }
+      if (!upstream.ok || !result || result.ok !== true) {
+        return send({ success: false, message: (result && result.message) || ("Apps Script gagal (HTTP " + upstream.status + ").") }, 502);
+      }
       return send({ success: true, fileId: result.fileId || null });
     }
 
