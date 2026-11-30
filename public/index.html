@@ -6147,7 +6147,7 @@ function dshOpenStockScanner(){
   scanner.start({facingMode:"environment"},cfg,function(dt){$("barcode").value=dt;if(navigator.vibrate)navigator.vibrate(100);scanner.stop().then(function(){rd.classList.remove("active");cariBarang()})}).catch(function(e){console.error("Scanner:",e);rd.classList.remove("active");showToast("Kamera belakang gagal dibuka: "+e.message,"error")});
 }
 function startScan(){
-  if(isAdmin){showToast("Scanner stok hanya tersedia untuk akun pengguna.","error");return;}
+  if(isAdmin){dshOpenStockScanner();return;}
   var sess=sessionLoad(),token=sess&&sess.t;
   if(!token){showToast("Sesi login tidak valid. Silakan login ulang.","error");return;}
   var verifiedKey="DSH_SECURITY_PHOTO_DONE_"+token;
