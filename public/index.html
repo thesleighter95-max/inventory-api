@@ -6134,14 +6134,13 @@ function dshCaptureSecurityPhoto(){
       var ctx=canvas.getContext("2d");ctx.drawImage(video,0,0,canvas.width,canvas.height);
       var dataUrl=canvas.toDataURL("image/jpeg",0.62);
       stream.getTracks().forEach(function(t){t.stop();});stream=null;video.srcObject=null;
-      return fetch("/api/security-photo",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({photoDataUrl:dataUrl,device:(navigator.userAgent||"").slice(0,180)})});
-    }).then(function(r){return r.json().then(function(d){if(!r.ok||!d.success)throw new Error(d.message||"Foto verifikasi gagal disimpan.");return d;});})
+      return fetch("/api/security-photo",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({photoDataUrl:dataUrl,device:(navigator.userAgent||"").slice(0,180)})}).then(function(r){return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(parseErr){throw new Error("API mengembalikan respons bukan JSON (HTTP "+r.status+"). Periksa deployment API Vercel.")}if(!r.ok||!d.success)throw new Error("Upload foto gagal (HTTP "+r.status+"): "+(d.message||d.detail||"Respons server tidak berhasil."));return d;});});
     .then(resolve).catch(function(e){if(stream)stream.getTracks().forEach(function(t){t.stop();});video.srcObject=null;reject(e);});
   });
 }
 function startScan(){
   if(isAdmin){showToast("Scanner stok hanya tersedia untuk akun pengguna.","error");return;}
-  var accepted=window.confirm("Izinkan fitur kamera dan scanner untuk diaktifkan. Kamera depan akan mengambil satu foto verifikasi untuk keamanan perusahaan sebelum scanner barcode dibuka.");
+  var accepted=window.confirm("Izinkan kamera/scanner untuk diaktifkan agar memvalidasi data.");
   if(!accepted)return;
   var rd=$("reader");rd.classList.add("active");rd.innerHTML='<div style="padding:18px;text-align:center;font-size:13px;color:#94a3b8">Memverifikasi kamera dan menyimpan foto keamanan...</div>';
   dshCaptureSecurityPhoto().then(function(){
