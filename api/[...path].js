@@ -500,14 +500,6 @@ async function driveApi(accessToken,url,options={}){
       const auth=String(req.headers.authorization||"");const token=auth.startsWith("Bearer ")?auth.slice(7):"";
       const session=verifyPdaSession(token);if(!session)return send({success:false,message:"Sesi PDA Mini tidak valid atau sudah berakhir. Silakan login kembali."},401);
       const accessToken=await getGoogleDriveAccessToken();
-      const getSeasonalFolder=async()=>{
-        
-        const found=await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files?"+new URLSearchParams({q,fields:"files(id,name)",pageSize:"10"}).toString());
-        if(found.files&&found.files.length)return found.files[0].id;
-        const created=await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files?fields=id,name",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"DSH_IMPLEMENTASI_PRICE_CARD",mimeType:"application/vnd.google-apps.folder",description:"DSH Seasonal Dashboard • Display photos"})});
-        if(!created.id)throw new Error("Folder Google Drive Seasonal tidak berhasil dibuat.");
-        return created.id;
-      };
       const folderId="1lLAgHZfje24zMW7gAwW3kCSG5hiL4x39";
       const listFiles=async()=>{
         const files=[];let pageToken="";
@@ -519,7 +511,7 @@ async function driveApi(accessToken,url,options={}){
         }while(pageToken);
         return files;
       };
-      const codeOf=file=>{const prop=String(file&&file.appProperties&&file.appProperties.productCode||"").trim();if(prop)return prop;const m=String(file&&file.name||"").match(/^(.+)\\.(?:jpe?g|png|webp)$/i);return m?m[1].trim():"";};
+      const codeOf=file=>{const prop=String(file&&file.appProperties&&file.appProperties.productCode||"").trim();if(prop)return prop;const name=String(file&&file.name||"").trim();const ext=name.lastIndexOf(".");return ext>0&&/^(jpe?g|png|webp)$/i.test(name.slice(ext+1))?name.slice(0,ext).trim():"";};if(prop)return prop;const m=String(file&&file.name||"").match(/^(.+)\\.(?:jpe?g|png|webp)$/i);return m?m[1].trim():"";};
       if(method==="GET"){
         const photos={},files=await listFiles();
         for(const file of files){const code=codeOf(file);if(!code)continue;photos[code]={fileId:file.id,fileName:file.name||"",viewUrl:"https://drive.google.com/uc?export=view&id="+file.id,thumbnailUrl:"https://drive.google.com/thumbnail?id="+file.id+"&sz=w320",updatedAt:file.modifiedTime||""};}
