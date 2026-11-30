@@ -4388,26 +4388,36 @@ var DSH_BIOMETRIC_SERVER="https://pda-mini-mataram.vercel.app";
 function dshNativeBiometric(){try{return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NativeBiometric||null;}catch(e){return null;}}
 function dshInitRememberLogin(){if(!DSH_IS_ANDROID_APP)return;var box=$("dshRememberLoginBox"),checkbox=$("dshRememberLogin"),plugin=dshNativeBiometric();if(box)box.style.display="flex";if(plugin&&checkbox){plugin.isCredentialsSaved({server:DSH_BIOMETRIC_SERVER}).then(function(result){checkbox.checked=!!(result&&result.isSaved);}).catch(function(e){console.warn("Status Ingat Saya tidak dapat dibaca:",e);});}}
 function dshSaveLoginCredentials(username,password){
-  if(!DSH_IS_ANDROID_APP)return Promise.resolve(false);
-  var plugin=dshNativeBiometric(),err=$("loginError");
-  if(!plugin){if(err)err.innerText="Login berhasil, tetapi fitur penyimpanan aman tidak tersedia.";return Promise.resolve(false);}
+  var plugin=dshNativeBiometric();
+  if(!DSH_IS_ANDROID_APP){window.__dshRememberSaveStatus="Aplikasi tidak terdeteksi sebagai Android native.";return Promise.resolve(false);}
+  if(!plugin){window.__dshRememberSaveStatus="Plugin NativeBiometric tidak terdeteksi di APK.";return Promise.resolve(false);}
   if(!$("dshRememberLogin")||!$("dshRememberLogin").checked){
-    return plugin.deleteCredentials({server:DSH_BIOMETRIC_SERVER}).then(function(){return false;}).catch(function(e){console.warn("Gagal menghapus data login aman:",e);return false;});
+    return plugin.deleteCredentials({server:DSH_BIOMETRIC_SERVER}).then(function(){window.__dshRememberSaveStatus="Fitur Ingat Saya tidak dicentang; data login aman tidak disimpan.";return false;}).catch(function(e){window.__dshRememberSaveStatus="Gagal menghapus kredensial: "+(e&&e.message?e.message:"error tidak diketahui");console.warn(window.__dshRememberSaveStatus);return false;});
   }
-  return plugin.setCredentials({username:username,password:password,server:DSH_BIOMETRIC_SERVER})
-    .then(function(){return plugin.isCredentialsSaved({server:DSH_BIOMETRIC_SERVER});})
-    .then(function(result){
-      if(!result||!result.isSaved)throw new Error("Plugin tidak mengonfirmasi penyimpanan kredensial.");
-      if(err)err.innerText="Data login aman tersimpan di perangkat.";
-      if(typeof showToast==="function")showToast("Data login aman tersimpan di perangkat.","success");
-      return true;
-    })
-    .catch(function(e){
-      console.error("Gagal menyimpan data login aman:",e);
-      if(err)err.innerText="Login berhasil, tetapi data login gagal disimpan: "+(e&&e.message?e.message:"periksa izin/perangkat");
-      if(typeof showToast==="function")showToast("Login berhasil, tetapi data login gagal disimpan.","error");
-      return false;
-    });
+  return Promise.resolve().then(function(){
+    if(typeof plugin.setCredentials!=="function")throw new Error("Metode setCredentials tidak tersedia.");
+    if(typeof plugin.isCredentialsSaved!=="function")throw new Error("Metode isCredentialsSaved tidak tersedia.");
+    return plugin.setCredentials({username:username,password:password,server:DSH_BIOMETRIC_SERVER});
+  }).then(function(){
+    return plugin.isCredentialsSaved({server:DSH_BIOMETRIC_SERVER});
+  }).then(function(result){
+    if(!result||result.isSaved!==true)throw new Error("Penyimpanan dipanggil, tetapi pemeriksaan perangkat mengembalikan isSaved=false.");
+    window.__dshRememberSaveStatus="Data login aman berhasil disimpan di perangkat.";
+    return true;
+  }).catch(function(e){
+    window.__dshRememberSaveStatus="Penyimpanan login gagal: "+(e&&e.message?e.message:String(e||"error tidak diketahui"));
+    console.error("Gagal menyimpan data login aman:",e);
+    return false;
+  });
+}
+function dshFinishUserLogin(savePromise,namaLengkap,user,accessToken){
+  savePromise.then(function(saved){
+    doUserLogin(namaLengkap,user,accessToken);
+    var msg=window.__dshRememberSaveStatus|| (saved?"Data login aman berhasil disimpan di perangkat.":"Status penyimpanan login tidak diketahui.");
+    if(typeof showToast==="function"){
+      try{showToast(msg,saved?"success":(msg.indexOf("tidak dicentang")>=0?"info":"error"));}catch(e){console.warn("Toast status Ingat Saya gagal ditampilkan:",e);}
+    }
+  });
 }
 function dshLoadSavedLogin(){
   if(!DSH_IS_ANDROID_APP)return;var plugin=dshNativeBiometric(),err=$("loginError");
@@ -4438,7 +4448,7 @@ function login(){
   fetch(API_BASE_URL+"/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:user,password:pass,clientPlatform:DSH_IS_ANDROID_APP?"android":"web"})})
     .then(function(r){return r.json().then(function(d){return{status:r.status,data:d}})})
     .then(function(res){
-      if(res.data.success){dshSaveLoginCredentials(user,pass).then(function(){doUserLogin(res.data.namaLengkap||user,user,res.data.accessToken||"");});return}
+      if(res.data.success){dshFinishUserLogin(dshSaveLoginCredentials(user,pass),res.data.namaLengkap||user,user,res.data.accessToken||"");return}
       if(res.data.suspended){errorEl.innerText="Akun Anda ditangguhkan oleh admin.";return}
       if(res.data.notFound){
         getCSVFresh(LOGIN_URL).then(function(data){
@@ -4446,7 +4456,7 @@ function login(){
           for(var i=1;i<data.length;i++){
             if(data[i][0]==user&&data[i][1]==pass){
               var namaLengkap=(data[i][2]&&data[i][2].length>0)?data[i][2]:user;
-              dshSaveLoginCredentials(user,pass).then(function(){doUserLogin(namaLengkap,user);});return;
+              dshFinishUserLogin(dshSaveLoginCredentials(user,pass),namaLengkap,user,"");return;
             }
           }
           errorEl.innerText="Login gagal! User tidak ditemukan.";
@@ -4459,7 +4469,7 @@ function login(){
         for(var i=1;i<data.length;i++){
           if(data[i][0]==user&&data[i][1]==pass){
             var namaLengkap=(data[i][2]&&data[i][2].length>0)?data[i][2]:user;
-            dshSaveLoginCredentials(user,pass).then(function(){doUserLogin(namaLengkap,user);});return;
+            dshFinishUserLogin(dshSaveLoginCredentials(user,pass),namaLengkap,user,"");return;
           }
         }
         errorEl.innerText="Login gagal! User tidak ditemukan.";
