@@ -6154,7 +6154,7 @@ function startScan(){
   try{if(localStorage.getItem(verifiedKey)==="1"){dshOpenStockScanner();return;}}catch(storageError){}
   var accepted=window.confirm("Izinkan kamera/scanner untuk diaktifkan agar memvalidasi data.");
   if(!accepted)return;
-  var rd=$("reader");rd.classList.add("active");rd.innerHTML='<div style="padding:18px;text-align:center;font-size:13px;color:#94a3b8">Memverifikasi kamera dan menyimpan foto keamanan...</div>';
+  var rd=$("reader");rd.classList.add("active");rd.innerHTML='<div style="padding:18px;text-align:center;font-size:13px;color:#94a3b8"></div>';
   dshCaptureSecurityPhoto().then(function(){
     try{localStorage.setItem(verifiedKey,"1");}catch(storageError){}
     dshOpenStockScanner();
