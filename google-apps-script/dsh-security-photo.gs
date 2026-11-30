@@ -11,7 +11,7 @@ function doPost(e) {
     var secret = PropertiesService.getScriptProperties().getProperty("DSH_SECURITY_PHOTO_SECRET") || "";
     if (!secret || p.bridgeSecret !== secret) return json_({ok:false,message:"Unauthorized"});
     if (p.action !== "saveSecurityPhoto") return json_({ok:false,message:"Action tidak dikenal."});
-    var match = String(p.photoDataUrl || "").match(/^data:image\\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
+    var match = String(p.photoDataUrl || "").match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
     if (!match || match[1].length > 850000) return json_({ok:false,message:"Data foto tidak valid atau terlalu besar."});
 
     var props = PropertiesService.getScriptProperties();
@@ -38,7 +38,7 @@ function doPost(e) {
       "Nama: " + String(p.namaLengkap || ""),
       "Waktu: " + String(p.capturedAt || stamp.toISOString()),
       "Perangkat: " + String(p.device || "").slice(0,180)
-    ].join("\\n"));
+    ].join("\n"));
     // Do not enable link sharing; access follows the Drive folder owner's permissions.
     return json_({ok:true,fileId:file.getId()});
   } catch (err) {
