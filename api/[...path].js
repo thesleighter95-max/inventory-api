@@ -511,7 +511,7 @@ async function driveApi(accessToken,url,options={}){
         }while(pageToken);
         return files;
       };
-      const codeOf=file=>{const prop=String(file&&file.appProperties&&file.appProperties.productCode||"").trim();if(prop)return prop;const name=String(file&&file.name||"").trim();const ext=name.lastIndexOf(".");return ext>0&&/^(jpe?g|png|webp)$/i.test(name.slice(ext+1))?name.slice(0,ext).trim():"";};if(prop)return prop;const m=String(file&&file.name||"").match(/^(.+)\\.(?:jpe?g|png|webp)$/i);return m?m[1].trim():"";};
+      const codeOf=file=>{const prop=String(file&&file.appProperties&&file.appProperties.productCode||"").trim();if(prop)return prop;const name=String(file&&file.name||"").trim();const ext=name.lastIndexOf(".");return ext>0&&/^(jpe?g|png|webp)$/i.test(name.slice(ext+1))?name.slice(0,ext).trim():"";};
       if(method==="GET"){
         const photos={},files=await listFiles();
         for(const file of files){const code=codeOf(file);if(!code)continue;photos[code]={fileId:file.id,fileName:file.name||"",viewUrl:"https://drive.google.com/uc?export=view&id="+file.id,thumbnailUrl:"https://drive.google.com/thumbnail?id="+file.id+"&sz=w320",updatedAt:file.modifiedTime||""};}
