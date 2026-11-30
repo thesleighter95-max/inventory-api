@@ -4457,7 +4457,7 @@ function login(){
         for(var i=1;i<data.length;i++){
           if(data[i][0]==user&&data[i][1]==pass){
             var namaLengkap=(data[i][2]&&data[i][2].length>0)?data[i][2]:user;
-            dshSaveLoginCredentials(user,pass);doUserLogin(namaLengkap,user);return;
+            dshSaveLoginCredentials(user,pass).then(function(){doUserLogin(namaLengkap,user);});return;
           }
         }
         errorEl.innerText="Login gagal! User tidak ditemukan.";
