@@ -50,8 +50,8 @@ function exportFiltered(){
  if(!filteredRows.length){alert('Tidak ada data untuk diekspor.');return}
  const h=rows[0]||[],ci=col(h,'catnm'),pi=col(h,'prodcd'),si=col(h,'srcmkcd'),ni=col(h,'prodnm'),qi=col(h,'stkqty');
  const data=[['Cat Nm','PROD_CD','SRCMK_CD','PROD_NM','STK QTY','STATUS','FOTO_UPDATED_AT'],...filteredRows.map(r=>{const code=String(r[pi]||'').trim(),p=photos[code];return[r[ci],r[pi],r[si],r[ni],r[qi],p?.viewUrl?'Sudah Foto':'Belum Foto',p?.updatedAt||'']})];
- const csv=data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
- const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+ const csv='sep=;\r\n'+data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
+ const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='Implementasi_Filter_'+localDate(new Date())+'.csv';
  a.style.display='none';document.body.appendChild(a);a.click();a.remove();
