@@ -1,6 +1,6 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DSH Implementasi</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}.wrap{padding:16px;max-width:1400px;margin:auto}.card{background:white;border:1px solid #e2e8f0;border-radius:15px;padding:16px;margin-bottom:13px}.title{font-size:23px;font-weight:800;color:#173b73}.muted{font-size:12px;color:#64748b;margin-top:5px}.tools{display:flex;gap:9px;flex-wrap:wrap}.tools input{flex:1;min-width:180px;padding:11px;border:1px solid #cbd5e1;border-radius:9px}.btn{padding:9px 12px;border:0;border-radius:8px;background:#2563eb;color:white;font-weight:700;cursor:pointer}.stats{display:flex;gap:28px;font-size:13px}.stats b{font-size:22px;color:#173b73;display:block;margin-top:5px}.tablewrap{display:block;position:relative;overflow:auto;max-height:68vh;padding:0;isolation:isolate;overscroll-behavior:contain}table{border-collapse:separate;border-spacing:0;width:100%;min-width:750px;font-size:13px}thead{position:sticky;top:0;z-index:8}th,td{padding:10px;border-bottom:1px solid #e5eaf1;text-align:left}th{background:#173b73;color:white;position:sticky;top:0;z-index:9;box-shadow:0 1px 0 #173b73}tr:nth-child(even) td{background:#f8fafc}.thumb{width:65px;height:65px;object-fit:cover;border-radius:7px}.center{text-align:center}.status{font-weight:700;color:#b45309}.done{color:#047857}.empty{text-align:center;padding:28px;color:#64748b}@media(max-width:600px){.wrap{padding:9px}.title{font-size:19px}.card{padding:12px}}
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}.wrap{padding:16px;max-width:1400px;margin:auto}.card{background:white;border:1px solid #e2e8f0;border-radius:15px;padding:16px;margin-bottom:13px}.title{font-size:23px;font-weight:800;color:#173b73}.muted{font-size:12px;color:#64748b;margin-top:5px}.tools{display:flex;gap:9px;flex-wrap:wrap}.tools input{flex:1;min-width:180px;padding:11px;border:1px solid #cbd5e1;border-radius:9px}.btn{padding:9px 12px;border:0;border-radius:8px;background:#2563eb;color:white;font-weight:700;cursor:pointer}.stats{display:flex;gap:28px;font-size:13px}.stats b{font-size:22px;color:#173b73;display:block;margin-top:5px}.tablewrap{display:block;position:relative;overflow-x:auto;overflow-y:visible;max-height:none;padding:0;isolation:auto;overscroll-behavior-x:contain}table{border-collapse:collapse;border-spacing:0;width:100%;min-width:750px;font-size:13px}thead{position:static}th,td{padding:10px;border-bottom:1px solid #e5eaf1;text-align:left}th{background:#173b73;color:white;position:static;box-shadow:none}tr:nth-child(even) td{background:#f8fafc}.thumb{width:65px;height:65px;object-fit:cover;border-radius:7px}.center{text-align:center}.status{font-weight:700;color:#b45309}.done{color:#047857}.empty{text-align:center;padding:28px;color:#64748b}@media(max-width:600px){.wrap{padding:9px}.title{font-size:19px}.card{padding:12px}}
 </style></head><body><main class="wrap">
 <section class="card"><div class="title">Implementasi Price Card / BBLM</div><div class="muted" id="message" class="sr-only" aria-live="polite" style="display:none">Memuat daftar artikel dan foto...</div></section>
 <section class="card tools"><input id="search" placeholder="Cari kategori, kode, barcode, atau nama artikel"><select id="category" style="min-width:155px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:white"><option value="">Semua Kategori</option></select><button class="btn" id="refresh">Refresh</button><button class="btn" id="summaryToggle" style="background:#7c3aed" aria-expanded="false">Summary</button><button class="btn" id="export" style="background:#0f766e">Export Hasil</button></section>
@@ -45,7 +45,40 @@ function renderSummary(){
  }
  out+='</tbody></table>';$('summaryContent').innerHTML=out;
 }
-function exportFiltered(){const h=rows[0]||[],ci=col(h,'catnm'),pi=col(h,'prodcd'),si=col(h,'srcmkcd'),ni=col(h,'prodnm'),qi=col(h,'stkqty');const data=[['Cat Nm','PROD_CD','SRCMK_CD','PROD_NM','STK QTY','STATUS','FOTO_UPDATED_AT'],...filteredRows.map(r=>{const code=String(r[pi]||'').trim(),p=photos[code];return[r[ci],r[pi],r[si],r[ni],r[qi],p?.viewUrl?'Sudah Foto':'Belum Foto',p?.updatedAt||'']})];const csv=data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Implementasi_Filter_'+localDate(new Date())+'.csv';document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url)}
+async function exportFiltered(){
+ if(!filteredRows.length){alert('Tidak ada data untuk diekspor.');return}
+ const h=rows[0]||[],ci=col(h,'catnm'),pi=col(h,'prodcd'),si=col(h,'srcmkcd'),ni=col(h,'prodnm'),qi=col(h,'stkqty');
+ const data=[['Cat Nm','PROD_CD','SRCMK_CD','PROD_NM','STK QTY','STATUS','FOTO_UPDATED_AT'],...filteredRows.map(r=>{const code=String(r[pi]||'').trim(),p=photos[code];return[r[ci],r[pi],r[si],r[ni],r[qi],p?.viewUrl?'Sudah Foto':'Belum Foto',p?.updatedAt||'']})];
+ const csv=data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+ const filename='Implementasi_Filter_'+localDate(new Date())+'.csv';
+ const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+ try{
+  const file=new File([blob],filename,{type:'text/csv'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+   await navigator.share({files:[file],title:'Export Implementasi'});
+   return;
+  }
+ }catch(e){if(e&&e.name==='AbortError')return}
+ try{
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  if(/Android/i.test(navigator.userAgent)&&!('download' in a)){
+   throw new Error('Download tidak didukung WebView');
+  }
+ }catch(e){
+  try{
+   if(navigator.clipboard&&navigator.clipboard.writeText){
+    await navigator.clipboard.writeText(csv);
+    alert('WebView APK tidak mengizinkan unduh file secara langsung. Data CSV sudah disalin. Tempelkan ke Google Sheets atau Excel.');
+    return;
+   }
+  }catch(_){}
+  const win=window.open('','_blank');
+  if(win){win.document.write('<meta name="viewport" content="width=device-width,initial-scale=1"><title>Export Implementasi</title><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>');win.document.querySelector('pre').textContent=csv}
+  else alert('Export file tidak didukung oleh WebView APK ini. APK perlu dukungan DownloadListener atau fitur berbagi file native.');
+ }
+}
 
 async function load(){$('message').textContent='Mengambil data spreadsheet...';$('table').innerHTML='<div class="empty">Memuat...</div>';try{const res=await fetch(CSV_URL,{cache:'no-store'});if(!res.ok)throw Error('Spreadsheet HTTP '+res.status);const raw=await res.text();if(/^\\s*<(html|!doctype)/i.test(raw))throw Error('Spreadsheet tidak mengembalikan CSV publik');rows=parseCSV(raw);try{const drive=await api('GET');photos=drive.photos||{};$('message').textContent='Spreadsheet dan Google Drive terhubung · '+(rows.length-1)+' baris'}catch(photoError){photos={};$('message').textContent='Daftar artikel tersedia ('+(rows.length-1)+' baris), tetapi foto belum terhubung: '+photoError.message}render();if(!$('summaryPanel').hidden)renderSummary()}catch(e){$('message').textContent=e.message;$('table').innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
 async function upload(e){const file=e.target.files&&e.target.files[0],code=target;if(!file||!code)return;busy=true;$('message').textContent='Mengunggah foto '+code+'...';try{const data=await compress(file),r=await api('POST',{productCode:code,...data});photos[code]=r.photo;$('message').textContent='Foto '+code+' berhasil disimpan.';render();if(!$('summaryPanel').hidden)renderSummary()}catch(err){$('message').textContent='Upload gagal: '+err.message;alert('Foto belum tersimpan: '+err.message)}finally{busy=false;e.target.value=''}}
