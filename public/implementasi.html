@@ -46,26 +46,17 @@ function renderSummary(){
  }
  out+='</tbody></table>';$('summaryContent').innerHTML=out;
 }
-async function exportFiltered(){
+function exportFiltered(){
  if(!filteredRows.length){alert('Tidak ada data untuk diekspor.');return}
  const h=rows[0]||[],ci=col(h,'catnm'),pi=col(h,'prodcd'),si=col(h,'srcmkcd'),ni=col(h,'prodnm'),qi=col(h,'stkqty');
  const data=[['Cat Nm','PROD_CD','SRCMK_CD','PROD_NM','STK QTY','STATUS','FOTO_UPDATED_AT'],...filteredRows.map(r=>{const code=String(r[pi]||'').trim(),p=photos[code];return[r[ci],r[pi],r[si],r[ni],r[qi],p?.viewUrl?'Sudah Foto':'Belum Foto',p?.updatedAt||'']})];
  const csv=data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
- const filename='Implementasi_Filter_'+localDate(new Date())+'.csv';
- const csvText='\\ufeff'+csv;
- const blob=new Blob([csvText],{type:'text/csv;charset=utf-8'});
- const file=new File([blob],filename,{type:'text/csv'});
- const old=document.getElementById('csvExportPanel');if(old)old.remove();
- const panel=document.createElement('div');panel.id='csvExportPanel';panel.style.cssText='position:fixed;inset:16px;background:#fff;z-index:999999;padding:20px;border:1px solid #cbd5e1;border-radius:16px;box-shadow:0 8px 30px #0005;display:flex;flex-direction:column;justify-content:center;gap:14px;max-height:80vh;overflow:auto';
- const title=document.createElement('b');title.textContent='Export '+filteredRows.length+' artikel';
- const info=document.createElement('div');info.textContent='Pilih cara menyimpan data. Daftar artikel yang diekspor mengikuti filter aktif.';
- const share=document.createElement('button');share.className='btn';share.textContent='Bagikan / Simpan File CSV';
- const copy=document.createElement('button');copy.className='btn';copy.textContent='Salin Data untuk Spreadsheet';
- const status=document.createElement('div');status.style.cssText='font-size:13px;color:#475569';
- const close=document.createElement('button');close.className='btn';close.textContent='Tutup';close.onclick=()=>panel.remove();
- share.onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){await navigator.share({files:[file],title:'Export Implementasi'});status.textContent='Menu berbagi dibuka.'}else{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent='Permintaan unduh dikirim. Jika tidak muncul, gunakan tombol Salin Data.'}}catch(e){status.textContent='Berbagi dibatalkan atau tidak didukung. Gunakan tombol Salin Data.'}};
- copy.onclick=async()=>{try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(csvText);status.textContent='Data berhasil disalin. Tempelkan ke Google Sheets atau Excel.'}else{const area=document.createElement('textarea');area.value=csvText;area.style.cssText='width:100%;height:180px;font-size:11px';panel.insertBefore(area,close);area.focus();area.select();const ok=document.execCommand('copy');status.textContent=ok?'Data berhasil disalin.':'Tekan lama teks untuk memilih lalu Salin.'}}catch(e){const area=document.createElement('textarea');area.value=csvText;area.style.cssText='width:100%;height:180px;font-size:11px';panel.insertBefore(area,close);area.focus();area.select();status.textContent='Clipboard tidak tersedia. Tekan lama teks untuk memilih lalu Salin.'}};
- panel.append(title,info,share,copy,status,close);document.body.appendChild(panel);
+ const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='Implementasi_Filter_'+localDate(new Date())+'.csv';
+ a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ $('message').textContent='Export '+filteredRows.length+' artikel dimulai. Periksa folder Download.';
 }
 
 async function load(){$('message').textContent='Mengambil data spreadsheet...';$('table').innerHTML='<div class="empty">Memuat...</div>';try{const res=await fetch(CSV_URL,{cache:'no-store'});if(!res.ok)throw Error('Spreadsheet HTTP '+res.status);const raw=await res.text();if(/^\\s*<(html|!doctype)/i.test(raw))throw Error('Spreadsheet tidak mengembalikan CSV publik');rows=parseCSV(raw);try{const drive=await api('GET');photos=drive.photos||{};$('message').textContent='Spreadsheet dan Google Drive terhubung · '+(rows.length-1)+' baris'}catch(photoError){photos={};$('message').textContent='Daftar artikel tersedia ('+(rows.length-1)+' baris), tetapi foto belum terhubung: '+photoError.message}render();if(!$('summaryPanel').hidden)renderSummary()}catch(e){$('message').textContent=e.message;$('table').innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
