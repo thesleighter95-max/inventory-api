@@ -719,7 +719,9 @@ function drivePhotoProxyUrl(fileId,size="full"){
       const bytes=Buffer.from(await imageRes.arrayBuffer());
       if(!bytes.length||bytes.length>12_000_000)return send({success:false,message:"Ukuran foto tidak valid atau melebihi batas tampilan."},413);
       res.setHeader("Content-Type",contentType);
-      res.setHeader("Cache-Control","private, max-age=3600");
+      res.setHeader("Cache-Control","private, no-store, no-cache, must-revalidate");
+      res.setHeader("Pragma","no-cache");
+      res.setHeader("Expires","0");
       res.setHeader("Content-Length",String(bytes.length));
       return res.status(200).send(bytes);
     }
