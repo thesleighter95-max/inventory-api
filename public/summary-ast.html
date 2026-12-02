@@ -441,7 +441,7 @@
    <div style="display:flex;justify-content:center;margin:12px 0"><button class="btn" id="warehouseShowData" type="button">Tampilkan Data</button></div>
    <div class="detail-results" id="warehouseMeta" style="display:none"><span id="warehouseResultCount">Data belum dimuat</span><span></span></div>
    <div class="table-wrap" id="warehouseTableWrap" style="overflow:auto;display:none">
-    <table style="min-width:850px"><thead><tr><th>NO</th><th>CAT</th><th>NAMA CATEGORY</th><th>PROD CODE</th><th>NAMA ARTIKEL</th><th>BARCODE</th><th>ALAMAT GUDANG</th><th style="text-align:right">FINAL QTY</th><th>FOTO DISPLAY</th><th>REMARK</th></tr></thead><tbody id="warehouseBody"><tr><td class="empty" colspan="10">Tekan Tampilkan Data.</td></tr></tbody></table>
+    <table style="min-width:850px"><thead><tr><th>NO</th><th>CAT</th><th>NAMA CATEGORY</th><th>PROD CODE</th><th>NAMA ARTIKEL</th><th>BARCODE</th><th>ALAMAT GUDANG</th><th style="text-align:right">FINAL QTY</th><th>FOTO DISPLAY</th></tr></thead><tbody id="warehouseBody"><tr><td class="empty" colspan="9">Tekan Tampilkan Data.</td></tr></tbody></table>
    </div>
    <input id="warehousePhotoCamera" type="file" accept="image/*" capture="environment" style="display:none">
    <input id="warehousePhotoGallery" type="file" accept="image/*" style="display:none">
@@ -513,7 +513,7 @@ function switchView(view){
  $('tabWarehouse').classList.toggle('active',view==='warehouse');
  if(view==='sector'&&!astLoaded)loadAstData();
  if(view==='warehouse'&&!warehouseDataRequested){
-  $('warehouseBody').innerHTML='<tr><td class="empty" colspan="10">Tekan Tampilkan Data untuk memuat daftar artikel.</td></tr>';
+  $('warehouseBody').innerHTML='<tr><td class="empty" colspan="9">Tekan Tampilkan Data untuk memuat daftar artikel.</td></tr>';
   $('warehouseResultCount').textContent='Data belum dimuat';
  }
  if(view==='warehouse'&&warehouseDataRequested&&astLoaded&&!warehouseProducts.length)renderWarehouseOnly();
@@ -538,7 +538,7 @@ function loadAstData(){
  }).catch(error=>{
   astLoaded=false;
   $('astSectorBody').innerHTML=`<tr><td class="empty" colspan="4">Gagal memuat sheet AST: ${esc(error.message)}</td></tr>`;
-  if(warehouseDataRequested)$('warehouseBody').innerHTML='<tr><td class="empty" colspan="10">Gagal memuat AST: '+esc(error.message)+'</td></tr>';
+  if(warehouseDataRequested)$('warehouseBody').innerHTML='<tr><td class="empty" colspan="9">Gagal memuat AST: '+esc(error.message)+'</td></tr>';
   throw error;
  });
 }
@@ -685,26 +685,6 @@ function restoreWarehouseUiState(){
 }
 
 let warehousePhotos={},warehousePhotoLoaded=false,warehousePhotoLoading=null,warehousePhotoTarget='';
-let warehouseRemarks={},warehouseRemarksLoaded=false;
-async function loadWarehouseRemarks(force=false){
- if(warehouseRemarksLoaded&&!force)return warehouseRemarks;
- const token=warehouseSessionToken();if(!token)throw new Error('Sesi login tidak ditemukan.');
- const response=await fetch('/api/warehouse-remarks',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
- const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Gagal mengambil Remark.');
- warehouseRemarks=data.remarks||{};warehouseRemarksLoaded=true;return warehouseRemarks;
-}
-async function saveWarehouseRemark(productCode,value,statusEl,inputEl){
- const token=warehouseSessionToken();if(!token){statusEl.textContent='Sesi login habis';return;}
- statusEl.textContent='Menyimpan...';inputEl.disabled=true;
- try{
-  const response=await fetch('/api/warehouse-remarks',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({productCode,remark:value})});
-  const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Gagal menyimpan Remark.');
-  warehouseRemarks[productCode]={remark:data.remark,updatedBy:data.updatedBy,updatedAt:data.updatedAt};
-  statusEl.textContent='Tersimpan';statusEl.title='Terakhir diubah oleh '+data.updatedBy+' • '+data.updatedAt;
- }catch(error){const detail=String(error&&error.message||error||'Kesalahan tidak diketahui');statusEl.textContent='Gagal: '+detail.slice(0,110);statusEl.title=detail;console.error('Gagal menyimpan Remark:',error);}
- finally{inputEl.disabled=false;}
-}
-
 async function loadWarehousePhotos(forceRefresh=false){
  if(warehousePhotoLoading)return warehousePhotoLoading;
  if(warehousePhotoLoaded&&!forceRefresh)return warehousePhotos;
@@ -825,8 +805,7 @@ async function renderWarehouseOnly(){
  const cats=new Set(warehouseProducts.map(p=>p.cat).filter(Boolean));
  $('warehouseSkuCount').textContent=fmt(warehouseProducts.length);
  $('warehouseQty').textContent=fmt(warehouseProducts.reduce((s,p)=>s+p.qty,0));
- // Foto harus dimuat lebih dahulu seperti versi sebelum kolom Remark ditambahkan.
- // Pemuatan Remark berjalan terpisah agar API Spreadsheet tidak menahan proses foto di WebView APK.
+ // Foto adalah fitur tambahan; kegagalan memuat foto tidak boleh menggagalkan daftar AST.
  const warehouseWarnings=[];
  try{await loadWarehousePhotos(true)}catch(error){
   console.warn('Indeks foto tidak tersedia; daftar artikel tetap ditampilkan:',error);
@@ -843,17 +822,6 @@ async function renderWarehouseOnly(){
  $('warehouseHint').textContent='Data live dari sheet AST • '+fmt(astRows.length)+' baris diperiksa'+(warehouseWarnings.length?' • '+warehouseWarnings.join(' • '):'');
  $('warehouseTableWrap').style.display='block';$('warehousePager').style.display='flex';
  renderWarehouseRows();
- // Remark is deliberately non-blocking; update visible fields after its independent request completes.
- loadWarehouseRemarks(true).then(remarks=>{
-  document.querySelectorAll('.warehouse-remark-input[data-remark-code]').forEach(input=>{
-   const code=input.getAttribute('data-remark-code');
-   if(document.activeElement!==input)input.value=(remarks[code]||{}).remark||'';
-  });
-  document.querySelectorAll('.warehouse-remark-status[data-remark-status]').forEach(status=>{
-   const code=status.getAttribute('data-remark-status'),item=remarks[code];
-   if(item&&item.updatedBy)status.textContent='Diubah: '+item.updatedBy;
-  });
- }).catch(error=>console.warn('Remark Warehouse tidak tersedia:',error));
 }
 function getSelectedWarehouseCategories(){
  return [...$('warehouseCategory').options].filter(o=>o.selected&&o.value!=='').map(o=>String(o.value).trim());
@@ -873,10 +841,10 @@ function exportWarehouseExcel(){
  if(!warehouseDataRequested||!warehouseProducts.length){alert('Tampilkan data Warehouse Only terlebih dahulu.');return;}
  if(typeof XLSX==='undefined'){alert('Modul Excel belum berhasil dimuat. Periksa koneksi internet lalu coba lagi.');return;}
  const rows=getWarehouseFilteredRows();
- const headers=['NO','CAT','NAMA CATEGORY','PROD CODE','NAMA ARTIKEL','BARCODE','ALAMAT GUDANG','FINAL QTY','FOTO DISPLAY','REMARK'];
- const data=[headers,...rows.map((p,i)=>[i+1,String(p.cat||''),String(p.category||''),String(p.code||''),String(p.name||''),String(p.barcode||''),p.addresses.join(' | '),Number(p.qty)||0,warehousePhotos[p.code]&&warehousePhotos[p.code].viewUrl?'SUDAH FOTO':'BELUM FOTO',String((warehouseRemarks[p.code]||{}).remark||'')])];
+ const headers=['NO','CAT','NAMA CATEGORY','PROD CODE','NAMA ARTIKEL','BARCODE','ALAMAT GUDANG','FINAL QTY','FOTO DISPLAY'];
+ const data=[headers,...rows.map((p,i)=>[i+1,String(p.cat||''),String(p.category||''),String(p.code||''),String(p.name||''),String(p.barcode||''),p.addresses.join(' | '),Number(p.qty)||0,warehousePhotos[p.code]&&warehousePhotos[p.code].viewUrl?'SUDAH FOTO':'BELUM FOTO'])];
  const sheet=XLSX.utils.aoa_to_sheet(data);
- sheet['!cols']=[{wch:7},{wch:12},{wch:26},{wch:18},{wch:42},{wch:20},{wch:42},{wch:14},{wch:18},{wch:40}];
+ sheet['!cols']=[{wch:7},{wch:12},{wch:26},{wch:18},{wch:42},{wch:20},{wch:42},{wch:14},{wch:18}];
  sheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(0,data.length-1),c:headers.length-1}})};
  sheet['!freeze']={xSplit:0,ySplit:1};
  const book=XLSX.utils.book_new();
@@ -894,7 +862,7 @@ function renderWarehouseRows(){
  const start=(warehousePage-1)*WAREHOUSE_PAGE_SIZE;
  const pageRows=rows.slice(start,start+WAREHOUSE_PAGE_SIZE);
  $('warehouseResultCount').textContent=fmt(rows.length)+' artikel ditemukan • '+(rows.length?fmt(start+1)+'–'+fmt(Math.min(start+WAREHOUSE_PAGE_SIZE,rows.length)):'0')+' ditampilkan';
- $('warehouseBody').innerHTML=pageRows.map((p,i)=>{const photo=warehousePhotos[p.code];const photoCell=photo&&photo.viewUrl?'<div style="display:flex;align-items:center;gap:7px;min-width:150px;flex-wrap:wrap"><img src="'+esc(photo.thumbnailUrl||photo.viewUrl)+'" alt="Foto display" loading="lazy" style="width:46px;height:46px;object-fit:cover;border-radius:7px;border:1px solid #e7edf5;cursor:pointer" data-photo-view="'+esc(p.code)+'"><button type="button" class="btn warehouse-photo-action" data-product-code="'+esc(p.code)+'" style="padding:7px 9px;font-size:10px">Foto Ulang</button><button type="button" class="btn warehouse-photo-delete" data-product-code="'+esc(p.code)+'" style="padding:7px 9px;font-size:10px;background:#fff1f1;color:#b42318">Hapus</button></div>':'<button type="button" class="btn warehouse-photo-action" data-product-code="'+esc(p.code)+'" style="padding:8px 10px;font-size:10px;white-space:nowrap">＋ Input Foto</button>';return '<tr data-warehouse-code="'+esc(p.code)+'"'+(p.code===warehouseLastProductCode?' style="background:#eef8ff;outline:2px solid #7cc4f5"':'')+'><td>'+fmt(start+i+1)+'</td><td>'+esc(p.cat||'-')+'</td><td>'+esc(p.category||'-')+'</td><td><b>'+esc(p.code||'-')+'</b></td><td>'+esc(p.name||'-')+'</td><td>'+esc(p.barcode||'-')+'</td><td style="white-space:normal;min-width:125px;max-width:160px"><div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px">'+p.addresses.map(a=>'<span style="display:block;background:#f3f6fb;border:1px solid #e7edf5;border-radius:6px;padding:4px 7px;font-size:10px">'+esc(a)+'</span>').join('')+'</div></td><td style="text-align:right;font-weight:700">'+fmt(p.qty)+'</td><td>'+photoCell+'</td><td style="min-width:190px"><input type="text" maxlength="500" class="warehouse-remark-input" data-remark-code="'+esc(p.code)+'" value="'+esc((warehouseRemarks[p.code]||{}).remark||'')+'" placeholder="Tulis remark..." style="width:100%;min-width:170px;padding:8px;border:1px solid #d5dce6;border-radius:7px"><small class="warehouse-remark-status" data-remark-status="'+esc(p.code)+'" style="display:block;color:#7b8798;font-size:10px;margin-top:3px">'+(warehouseRemarks[p.code]&&warehouseRemarks[p.code].updatedBy?'Diubah: '+esc(warehouseRemarks[p.code].updatedBy):'')+'</small></td></tr>';}).join('')||'<tr><td class="empty" colspan="10">Tidak ada artikel yang cocok dengan filter.</td></tr>';
+ $('warehouseBody').innerHTML=pageRows.map((p,i)=>{const photo=warehousePhotos[p.code];const photoCell=photo&&photo.viewUrl?'<div style="display:flex;align-items:center;gap:7px;min-width:150px;flex-wrap:wrap"><img src="'+esc(photo.thumbnailUrl||photo.viewUrl)+'" alt="Foto display" loading="lazy" style="width:46px;height:46px;object-fit:cover;border-radius:7px;border:1px solid #e7edf5;cursor:pointer" data-photo-view="'+esc(p.code)+'"><button type="button" class="btn warehouse-photo-action" data-product-code="'+esc(p.code)+'" style="padding:7px 9px;font-size:10px">Foto Ulang</button><button type="button" class="btn warehouse-photo-delete" data-product-code="'+esc(p.code)+'" style="padding:7px 9px;font-size:10px;background:#fff1f1;color:#b42318">Hapus</button></div>':'<button type="button" class="btn warehouse-photo-action" data-product-code="'+esc(p.code)+'" style="padding:8px 10px;font-size:10px;white-space:nowrap">＋ Input Foto</button>';return '<tr data-warehouse-code="'+esc(p.code)+'"'+(p.code===warehouseLastProductCode?' style="background:#eef8ff;outline:2px solid #7cc4f5"':'')+'><td>'+fmt(start+i+1)+'</td><td>'+esc(p.cat||'-')+'</td><td>'+esc(p.category||'-')+'</td><td><b>'+esc(p.code||'-')+'</b></td><td>'+esc(p.name||'-')+'</td><td>'+esc(p.barcode||'-')+'</td><td style="white-space:normal;min-width:125px;max-width:160px"><div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px">'+p.addresses.map(a=>'<span style="display:block;background:#f3f6fb;border:1px solid #e7edf5;border-radius:6px;padding:4px 7px;font-size:10px">'+esc(a)+'</span>').join('')+'</div></td><td style="text-align:right;font-weight:700">'+fmt(p.qty)+'</td><td>'+photoCell+'</td></tr>';}).join('')||'<tr><td class="empty" colspan="9">Tidak ada artikel yang cocok dengan filter.</td></tr>';
  $('exportWarehouseExcel').disabled=false;
  $('warehousePageInfo').textContent='Halaman '+fmt(warehousePage)+' / '+fmt(pages);
  $('warehousePrev').disabled=warehousePage<=1;$('warehouseNext').disabled=warehousePage>=pages;
@@ -908,14 +876,14 @@ $('tabWarehouse').addEventListener('click',()=>switchView('warehouse'));
 async function requestWarehouseData(refresh){
  warehouseDataRequested=true;
  $('warehouseShowData').disabled=true;$('warehouseShowData').textContent='Memuat data...';
- $('warehouseBody').innerHTML='<tr><td class="empty" colspan="10">Mengambil data AST dan foto...</td></tr>';
+ $('warehouseBody').innerHTML='<tr><td class="empty" colspan="9">Mengambil data AST dan foto...</td></tr>';
  if(refresh)astLoaded=false;
  try{
   if(astLoaded)await renderWarehouseOnly();
   else await loadAstData();
  }catch(error){
   console.error('Warehouse Only gagal dimuat:',error);
-  $('warehouseBody').innerHTML='<tr><td class="empty" colspan="10">Gagal memuat Warehouse Only: '+esc(error&&error.message?error.message:'Kesalahan tidak diketahui')+'</td></tr>';
+  $('warehouseBody').innerHTML='<tr><td class="empty" colspan="9">Gagal memuat Warehouse Only: '+esc(error&&error.message?error.message:'Kesalahan tidak diketahui')+'</td></tr>';
   $('warehouseHint').textContent='Periksa koneksi dan sumber data, lalu coba lagi.';
  }finally{
   $('warehouseShowData').disabled=false;$('warehouseShowData').textContent='Perbarui Tampilan Data';
@@ -973,12 +941,7 @@ $('warehouseNext').addEventListener('click',()=>{warehousePage++;renderWarehouse
  $('warehousePhotoPreview').addEventListener('click',e=>{if(e.target===$('warehousePhotoPreview'))closeWarehousePhotoPreview()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeWarehousePhotoPreview()});
  function closeWarehousePhotoPreview(){const modal=$('warehousePhotoPreview');modal.hidden=true;modal.style.display='none';$('warehousePhotoPreviewImage').src='';document.body.style.overflow='';}
- $('warehouseBody').addEventListener('change',e=>{
- const input=e.target.closest('.warehouse-remark-input');if(!input)return;
- const code=input.dataset.remarkCode,value=input.value.trim(),status=$('warehouseBody').querySelector('[data-remark-status="'+code.replace(/"/g,'\\"')+'"]');
- if(status)saveWarehouseRemark(code,value,status,input);
-});
-$('warehouseBody').addEventListener('click',async e=>{const photo=e.target.closest('[data-photo-view]');if(photo){openWarehousePhoto(photo.getAttribute('data-photo-view'));return;}const del=e.target.closest('.warehouse-photo-delete');if(del){const code=del.getAttribute('data-product-code')||'';if(!code||!confirm('Hapus foto display untuk Product Code '+code+'? Foto akan dihapus dari Google Drive dan tidak tampil pada semua alamat produk ini.'))return;del.disabled=true;del.textContent='Menghapus...';try{await deleteWarehousePhoto(code);updateWarehousePhotoProgress();renderWarehouseRows();alert('Foto display berhasil dihapus.');}catch(error){alert('Foto belum terhapus: '+error.message);del.disabled=false;del.textContent='Hapus';}return;}const button=e.target.closest('.warehouse-photo-action');if(!button)return;warehousePhotoTarget=button.getAttribute('data-product-code')||'';warehouseLastProductCode=warehousePhotoTarget;saveWarehouseUiState();showWarehousePhotoSourcePicker();});
+ $('warehouseBody').addEventListener('click',async e=>{const photo=e.target.closest('[data-photo-view]');if(photo){openWarehousePhoto(photo.getAttribute('data-photo-view'));return;}const del=e.target.closest('.warehouse-photo-delete');if(del){const code=del.getAttribute('data-product-code')||'';if(!code||!confirm('Hapus foto display untuk Product Code '+code+'? Foto akan dihapus dari Google Drive dan tidak tampil pada semua alamat produk ini.'))return;del.disabled=true;del.textContent='Menghapus...';try{await deleteWarehousePhoto(code);updateWarehousePhotoProgress();renderWarehouseRows();alert('Foto display berhasil dihapus.');}catch(error){alert('Foto belum terhapus: '+error.message);del.disabled=false;del.textContent='Hapus';}return;}const button=e.target.closest('.warehouse-photo-action');if(!button)return;warehousePhotoTarget=button.getAttribute('data-product-code')||'';warehouseLastProductCode=warehousePhotoTarget;saveWarehouseUiState();showWarehousePhotoSourcePicker();});
  const handleWarehousePhotoChange=async e=>{const file=e.target.files&&e.target.files[0],code=warehousePhotoTarget;if(!file||!code)return;const button=$('warehouseBody').querySelector('.warehouse-photo-action[data-product-code="'+CSS.escape(code)+'"]');if(button){button.disabled=true;button.textContent='Mengunggah...';}try{
   await uploadWarehousePhoto(file,code);
   warehouseLastProductCode=code;saveWarehouseUiState();
