@@ -417,6 +417,12 @@ async function driveApi(accessToken,url,options={}){
   if(!response.ok)throw new Error(data.error&&data.error.message?data.error.message:"Google Drive API gagal (HTTP "+response.status+").");
   return data;
 }
+function drivePhotoProxyUrl(fileId,size="full"){
+  const id=String(fileId||"").trim(),exp=Math.floor(Date.now()/1000)+30*24*60*60;
+  const payload=id+"."+exp;
+  const sig=createHmac("sha256",PDA_SESSION_SECRET).update(payload).digest("base64url");
+  return "/api/drive-photo?fileId="+encodeURIComponent(id)+"&exp="+exp+"&sig="+encodeURIComponent(sig)+"&size="+(size==="thumb"?"thumb":"full");
+}
     // Google OAuth connection for Warehouse photo storage.
     if(path==="/warehouse-google-oauth/start"&&method==="GET"){
       const clientId=process.env.GOOGLE_OAUTH_CLIENT_ID||"",clientSecret=process.env.GOOGLE_OAUTH_CLIENT_SECRET||"";
@@ -529,7 +535,7 @@ async function driveApi(accessToken,url,options={}){
       const codeOf=file=>String(file&&file.appProperties&&file.appProperties.productCode||"").trim();
       if(method==="GET"){
         const photos={},files=await listFiles();
-        for(const file of files){const code=codeOf(file);if(!code)continue;photos[code]={fileId:file.id,fileName:file.name||"",viewUrl:"https://drive.google.com/uc?export=view&id="+file.id,thumbnailUrl:"https://drive.google.com/thumbnail?id="+file.id+"&sz=w320",updatedAt:file.modifiedTime||""};}
+        for(const file of files){const code=codeOf(file);if(!code)continue;photos[code]={fileId:file.id,fileName:file.name||"",viewUrl:drivePhotoProxyUrl(file.id,"full"),thumbnailUrl:drivePhotoProxyUrl(file.id,"thumb"),updatedAt:file.modifiedTime||""};}
         return send({success:true,photos,folderName:"DSH_SEASONAL_DISPLAY",storage:"google-drive"});
       }
       const productCode=String(body.productCode||"").trim();
@@ -558,7 +564,7 @@ async function driveApi(accessToken,url,options={}){
         uploaded=await driveApi(accessToken,"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([createPrefix,bytes,suffix])});
         await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(uploaded.id)+"/permissions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"anyone",role:"reader"})});
       }
-      const photo={fileId:uploaded.id,fileName:uploaded.name||fileName,viewUrl:"https://drive.google.com/uc?export=view&id="+uploaded.id,thumbnailUrl:"https://drive.google.com/thumbnail?id="+uploaded.id+"&sz=w320",updatedAt:new Date().toISOString(),updatedBy:String(session.name||session.sub||"User")};
+      const photo={fileId:uploaded.id,fileName:uploaded.name||fileName,viewUrl:drivePhotoProxyUrl(uploaded.id,"full"),thumbnailUrl:drivePhotoProxyUrl(uploaded.id,"thumb"),updatedAt:new Date().toISOString(),updatedBy:String(session.name||session.sub||"User")};
       return send({success:true,productCode,photo,storage:"google-drive",folderName:"DSH_SEASONAL_DISPLAY"});
     }
 
@@ -582,7 +588,7 @@ async function driveApi(accessToken,url,options={}){
       const codeOf=file=>{const prop=String(file&&file.appProperties&&file.appProperties.productCode||"").trim();if(prop)return prop;const name=String(file&&file.name||"").trim();const ext=name.lastIndexOf(".");return ext>0&&/^(jpe?g|png|webp)$/i.test(name.slice(ext+1))?name.slice(0,ext).trim():"";};
       if(method==="GET"){
         const photos={},files=await listFiles();
-        for(const file of files){const code=codeOf(file);if(!code)continue;photos[code]={fileId:file.id,fileName:file.name||"",viewUrl:"https://drive.google.com/uc?export=view&id="+file.id,thumbnailUrl:"https://drive.google.com/thumbnail?id="+file.id+"&sz=w320",updatedAt:file.modifiedTime||""};}
+        for(const file of files){const code=codeOf(file);if(!code)continue;photos[code]={fileId:file.id,fileName:file.name||"",viewUrl:drivePhotoProxyUrl(file.id,"full"),thumbnailUrl:drivePhotoProxyUrl(file.id,"thumb"),updatedAt:file.modifiedTime||""};}
         return send({success:true,photos,folderName:"DSH_IMPLEMENTASI_PRICE_CARD",storage:"google-drive"});
       }
       const productCode=String(body.productCode||"").trim();
@@ -611,7 +617,7 @@ async function driveApi(accessToken,url,options={}){
         uploaded=await driveApi(accessToken,"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([createPrefix,bytes,suffix])});
         await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(uploaded.id)+"/permissions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"anyone",role:"reader"})});
       }
-      const photo={fileId:uploaded.id,fileName:uploaded.name||fileName,viewUrl:"https://drive.google.com/uc?export=view&id="+uploaded.id,thumbnailUrl:"https://drive.google.com/thumbnail?id="+uploaded.id+"&sz=w320",updatedAt:new Date().toISOString(),updatedBy:String(session.name||session.sub||"User")};
+      const photo={fileId:uploaded.id,fileName:uploaded.name||fileName,viewUrl:drivePhotoProxyUrl(uploaded.id,"full"),thumbnailUrl:drivePhotoProxyUrl(uploaded.id,"thumb"),updatedAt:new Date().toISOString(),updatedBy:String(session.name||session.sub||"User")};
       return send({success:true,productCode,photo,storage:"google-drive",folderName:"DSH_IMPLEMENTASI_PRICE_CARD"});
     }
 
@@ -647,7 +653,7 @@ async function driveApi(accessToken,url,options={}){
         for(const file of [...files].sort((a,b)=>String(a.modifiedTime||"").localeCompare(String(b.modifiedTime||"")))){
           const code=codeOf(file);if(!code)continue;
           const old=photos[code]||{};
-          photos[code]={...old,fileId:file.id,fileName:file.name||old.fileName||"",viewUrl:"https://drive.google.com/uc?export=view&id="+file.id,thumbnailUrl:"https://drive.google.com/thumbnail?id="+file.id+"&sz=w320",updatedAt:file.modifiedTime||old.updatedAt||"",updatedBy:old.updatedBy||""};
+          photos[code]={...old,fileId:file.id,fileName:file.name||old.fileName||"",viewUrl:drivePhotoProxyUrl(file.id,"full"),thumbnailUrl:drivePhotoProxyUrl(file.id,"thumb"),updatedAt:file.modifiedTime||old.updatedAt||"",updatedBy:old.updatedBy||""};
         }
         return send({success:true,photos,storage:"google-drive"});
       }
@@ -679,8 +685,35 @@ async function driveApi(accessToken,url,options={}){
         uploaded=await driveApi(accessToken,"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([createPrefix,bytes,suffix])});
         await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(uploaded.id)+"/permissions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"anyone",role:"reader"})});
       }
-      const photo={fileId:uploaded.id,fileName:uploaded.name||fileName,viewUrl:"https://drive.google.com/uc?export=view&id="+uploaded.id,thumbnailUrl:"https://drive.google.com/thumbnail?id="+uploaded.id+"&sz=w320",updatedAt:new Date().toISOString(),updatedBy:String(session.name||session.sub||"User")};
+      const photo={fileId:uploaded.id,fileName:uploaded.name||fileName,viewUrl:drivePhotoProxyUrl(uploaded.id,"full"),thumbnailUrl:drivePhotoProxyUrl(uploaded.id,"thumb"),updatedAt:new Date().toISOString(),updatedBy:String(session.name||session.sub||"User")};
       return send({success:true,productCode,photo,storage:"google-drive"});
+    }
+
+    // Authenticated-through-signed-URL Google Drive image proxy. This avoids public-link
+    // permission failures and does not consume Netlify Blob or Vercel Blob storage.
+    if(path==="/drive-photo"&&method==="GET"){
+      const fileId=String(query.fileId||"").trim(),exp=Number(query.exp||0),sig=String(query.sig||"");
+      if(!/^[a-zA-Z0-9_-]{10,}$/.test(fileId)||!Number.isSafeInteger(exp)||exp<Math.floor(Date.now()/1000)||exp>Math.floor(Date.now()/1000)+31*24*60*60||!sig){
+        return send({success:false,message:"Tautan foto tidak valid atau kedaluwarsa."},403);
+      }
+      const expected=createHmac("sha256",PDA_SESSION_SECRET).update(fileId+"."+exp).digest();
+      let supplied;try{supplied=Buffer.from(sig,"base64url")}catch{return send({success:false,message:"Tanda tangan foto tidak valid."},403)}
+      if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return send({success:false,message:"Tanda tangan foto tidak valid."},403);
+      const accessToken=await getGoogleDriveAccessToken();
+      const imageRes=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?alt=media",{headers:{Authorization:"Bearer "+accessToken}});
+      if(!imageRes.ok){
+        const detail=await imageRes.text();
+        console.error("Google Drive photo proxy failed",imageRes.status,detail.slice(0,500));
+        return send({success:false,message:"Google Drive tidak dapat mengirim foto (HTTP "+imageRes.status+")."},502);
+      }
+      const contentType=String(imageRes.headers.get("content-type")||"").toLowerCase();
+      if(!contentType.startsWith("image/"))return send({success:false,message:"File Google Drive bukan gambar."},415);
+      const bytes=Buffer.from(await imageRes.arrayBuffer());
+      if(!bytes.length||bytes.length>12_000_000)return send({success:false,message:"Ukuran foto tidak valid atau melebihi batas tampilan."},413);
+      res.setHeader("Content-Type",contentType);
+      res.setHeader("Cache-Control","private, max-age=3600");
+      res.setHeader("Content-Length",String(bytes.length));
+      return res.status(200).send(bytes);
     }
 
     if (path === "/healthz" && method === "GET") return send({ status: "ok" });
