@@ -825,10 +825,9 @@ async function renderWarehouseOnly(){
  const cats=new Set(warehouseProducts.map(p=>p.cat).filter(Boolean));
  $('warehouseSkuCount').textContent=fmt(warehouseProducts.length);
  $('warehouseQty').textContent=fmt(warehouseProducts.reduce((s,p)=>s+p.qty,0));
- // Remark tambahan disimpan terpisah di Google Spreadsheet.
- try{await loadWarehouseRemarks(true)}catch(error){console.warn('Remark Warehouse tidak tersedia:',error);warehouseWarnings.push('Remark tidak termuat')}
- // Foto adalah fitur tambahan; kegagalan memuat foto tidak boleh menggagalkan daftar AST.
+ // Foto dan Remark adalah fitur tambahan; kegagalan memuat keduanya tidak boleh menggagalkan daftar AST.
  const warehouseWarnings=[];
+ try{await loadWarehouseRemarks(true)}catch(error){console.warn('Remark Warehouse tidak tersedia:',error);warehouseWarnings.push('Remark tidak termuat')}
  try{await loadWarehousePhotos(true)}catch(error){
   console.warn('Indeks foto tidak tersedia; daftar artikel tetap ditampilkan:',error);
   warehousePhotos={};warehousePhotoLoaded=false;
