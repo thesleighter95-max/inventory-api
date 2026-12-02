@@ -701,7 +701,7 @@ async function saveWarehouseRemark(productCode,value,statusEl,inputEl){
   const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Gagal menyimpan Remark.');
   warehouseRemarks[productCode]={remark:data.remark,updatedBy:data.updatedBy,updatedAt:data.updatedAt};
   statusEl.textContent='Tersimpan';statusEl.title='Terakhir diubah oleh '+data.updatedBy+' • '+data.updatedAt;
- }catch(error){statusEl.textContent='Gagal menyimpan';statusEl.title=error.message;console.error(error);}
+ }catch(error){const detail=String(error&&error.message||error||'Kesalahan tidak diketahui');statusEl.textContent='Gagal: '+detail.slice(0,110);statusEl.title=detail;console.error('Gagal menyimpan Remark:',error);}
  finally{inputEl.disabled=false;}
 }
 
