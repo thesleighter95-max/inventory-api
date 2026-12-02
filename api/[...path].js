@@ -388,37 +388,12 @@ function decryptWarehouseRefreshToken(raw){
   decipher.setAuthTag(Buffer.from(item.tag,"base64"));
   return Buffer.concat([decipher.update(Buffer.from(item.data,"base64")),decipher.final()]).toString("utf8");
 }
-async function readWarehouseRefreshToken(){
-  if(process.env.WAREHOUSE_GOOGLE_REFRESH_TOKEN)return process.env.WAREHOUSE_GOOGLE_REFRESH_TOKEN;
-  const vercelToken=process.env.VERCEL_ACCESS_TOKEN||"";
-  if(vercelToken){
-    const url="https://api.vercel.com/v10/projects/prj_QOpWnqwEi2KAXh237D5RvtwgBZuV/env?decrypt=true&teamId=team_FZ2FKnOLDt2BECtlp5omPs58";
-    const response=await fetch(url,{headers:{Authorization:"Bearer "+vercelToken},cache:"no-store"});
-    if(response.ok){
-      const data=await response.json();
-      const item=(data.envs||[]).find(env=>env.key==="WAREHOUSE_GOOGLE_REFRESH_TOKEN");
-      if(item&&item.value)return String(item.value);
-    }else{
-      console.warn("Tidak dapat membaca environment token Warehouse dari Vercel (HTTP "+response.status+").");
-    }
-  }
-  // Fallback sementara untuk token lama agar foto display yang sudah ada tetap dapat diakses saat migrasi.
-  const legacy=await vbFetch(WAREHOUSE_GOOGLE_TOKEN_KEY);
-  if(legacy)return decryptWarehouseRefreshToken(legacy);
-  throw new Error("Token Google Warehouse belum tersimpan di Vercel. Hubungkan ulang Google melalui /api/warehouse-google-oauth/start.");
-}
-async function storeWarehouseRefreshToken(refreshToken){
-  const vercelToken=process.env.VERCEL_ACCESS_TOKEN||"";
-  if(!vercelToken)throw new Error("VERCEL_ACCESS_TOKEN belum tersedia; token Google tidak dapat dipindahkan ke penyimpanan rahasia Vercel.");
-  const url="https://api.vercel.com/v10/projects/prj_QOpWnqwEi2KAXh237D5RvtwgBZuV/env?upsert=true&teamId=team_FZ2FKnOLDt2BECtlp5omPs58";
-  const response=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+vercelToken,"Content-Type":"application/json"},body:JSON.stringify({key:"WAREHOUSE_GOOGLE_REFRESH_TOKEN",value:String(refreshToken),type:"encrypted",target:["production"]})});
-  const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}
-  if(!response.ok)throw new Error(data.error&&data.error.message?data.error.message:"Gagal menyimpan token Google ke Vercel (HTTP "+response.status+").");
-}
 async function getGoogleDriveAccessToken(){
   const clientId=process.env.GOOGLE_OAUTH_CLIENT_ID||"",clientSecret=process.env.GOOGLE_OAUTH_CLIENT_SECRET||"";
   if(!clientId||!clientSecret)throw new Error("GOOGLE_OAUTH_CLIENT_ID dan GOOGLE_OAUTH_CLIENT_SECRET belum diatur di Vercel.");
-  const refreshToken=await readWarehouseRefreshToken();
+  const encrypted=await vbFetch(WAREHOUSE_GOOGLE_TOKEN_KEY);
+  if(!encrypted)throw new Error("Google Drive belum dihubungkan. Buka /api/warehouse-google-oauth/start untuk menghubungkan akun Gmail.");
+  const refreshToken=decryptWarehouseRefreshToken(encrypted);
   const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:refreshToken,grant_type:"refresh_token"})});
   const data=await response.json();
   if(!response.ok||!data.access_token)throw new Error(data.error_description||data.error||"Gagal memperbarui akses Google Drive. Hubungkan ulang akun Google.");
@@ -470,7 +445,8 @@ async function driveApi(accessToken,url,options={}){
       const tokenData=await tokenResponse.json();
       if(!tokenResponse.ok)throw new Error(tokenData.error_description||tokenData.error||"Google gagal memberikan token.");
       if(!tokenData.refresh_token)throw new Error("Google tidak memberikan refresh token. Ulangi proses dengan akses consent dan pastikan akun Gmail yang benar dipilih.");
-      await storeWarehouseRefreshToken(String(tokenData.refresh_token));
+      const encryptedToken=encryptWarehouseRefreshToken(String(tokenData.refresh_token));
+      await vbPut(WAREHOUSE_GOOGLE_TOKEN_KEY,encryptedToken);
       res.setHeader("Content-Type","text/html; charset=utf-8");
       return res.status(200).send("<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='font-family:Arial;padding:32px;text-align:center'><h2>Google Drive berhasil dihubungkan!</h2><p>Akun Gmail sudah terhubung untuk penyimpanan foto PDA Mini Warehouse.</p><p>Silakan kembali ke PDA Mini.</p></body></html>");
     }
