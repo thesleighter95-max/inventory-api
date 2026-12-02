@@ -391,12 +391,19 @@ function decryptWarehouseRefreshToken(raw){
 async function getGoogleDriveAccessToken(){
   const clientId=process.env.GOOGLE_OAUTH_CLIENT_ID||"",clientSecret=process.env.GOOGLE_OAUTH_CLIENT_SECRET||"";
   if(!clientId||!clientSecret)throw new Error("GOOGLE_OAUTH_CLIENT_ID dan GOOGLE_OAUTH_CLIENT_SECRET belum diatur di Vercel.");
-  const encrypted=await vbFetch(WAREHOUSE_GOOGLE_TOKEN_KEY);
-  if(!encrypted)throw new Error("Google Drive belum dihubungkan. Buka /api/warehouse-google-oauth/start untuk menghubungkan akun Gmail.");
-  const refreshToken=decryptWarehouseRefreshToken(encrypted);
+
+  // Prefer the Vercel project secret so every Google Drive photo menu remains independent
+  // from Netlify Blob availability. Fall back to the encrypted legacy token for compatibility.
+  let refreshToken=String(process.env.WAREHOUSE_GOOGLE_REFRESH_TOKEN||"").trim();
+  if(!refreshToken){
+    const encrypted=await vbFetch(WAREHOUSE_GOOGLE_TOKEN_KEY);
+    if(!encrypted)throw new Error("Google Drive belum dihubungkan. Token tidak ditemukan di Vercel maupun penyimpanan lama.");
+    refreshToken=decryptWarehouseRefreshToken(encrypted);
+  }
+
   const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:refreshToken,grant_type:"refresh_token"})});
   const data=await response.json();
-  if(!response.ok||!data.access_token)throw new Error(data.error_description||data.error||"Gagal memperbarui akses Google Drive. Hubungkan ulang akun Google.");
+  if(!response.ok||!data.access_token)throw new Error(data.error_description||data.error||"Gagal memperbarui akses Google Drive. Periksa token Google Drive.");
   return data.access_token;
 }
 async function readWarehousePhotoIndex(){
