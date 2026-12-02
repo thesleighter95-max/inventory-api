@@ -323,6 +323,14 @@ export default async function handler(req, res) {
   const send = (data, status = 200) => res.status(status).json(data);
 
   try {
+    // Versi web DSH Mobile untuk pemeriksaan saat layar startup Android.
+    if(path === "/app-version" && method === "GET") {
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+      return send({ success: true, version: "dsh-2026.12.02.1" });
+    }
+
     // Cat1 History read-only proxy. Rahasia upstream hanya dibaca di server Vercel.
     if (path === "/cat1-history" || path.startsWith("/cat1-history/")) {
       if (method !== "GET") return send({ success: false, message: "Method not allowed." }, 405);
