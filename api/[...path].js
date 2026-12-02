@@ -608,6 +608,35 @@ async function driveApi(accessToken,url,options={}){
       return send({success:true,productCode,photo,storage:"google-drive",folderName:"DSH_IMPLEMENTASI_PRICE_CARD"});
     }
 
+    // Shared Warehouse remarks are stored as an append-only log in a dedicated Google Spreadsheet.
+    if(path==="/warehouse-remarks"&&(method==="GET"||method==="POST")){
+      const auth=String(req.headers.authorization||"");const token=auth.startsWith("Bearer ")?auth.slice(7):"";
+      const session=verifyPdaSession(token);if(!session)return send({success:false,message:"Sesi PDA Mini tidak valid atau sudah berakhir. Silakan login kembali."},401);
+      const accessToken=await getGoogleDriveAccessToken();
+      const spreadsheetName="PDA_MINI_WAREHOUSE_REMARKS";
+      const found=await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files?"+new URLSearchParams({q:"name='"+spreadsheetName+"' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",fields:"files(id,name,webViewLink)",pageSize:"10"}).toString());
+      let spreadsheet=found.files&&found.files[0];
+      if(!spreadsheet){
+        spreadsheet=await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:spreadsheetName,mimeType:"application/vnd.google-apps.spreadsheet"})});
+        if(!spreadsheet.id)throw new Error("Spreadsheet Remark tidak berhasil dibuat di Google Drive.");
+        await driveApi(accessToken,"https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(spreadsheet.id)+":batchUpdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({requests:[{updateSheetProperties:{properties:{sheetId:0,title:"Remark"},fields:"title"}}]})});
+        await driveApi(accessToken,"https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(spreadsheet.id)+"/values/Remark!A1:D1?valueInputOption=RAW",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({values:[["Product Code","Remark","Updated By","Updated At"]]})});
+      }
+      const base="https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(spreadsheet.id)+"/values/";
+      if(method==="GET"){
+        const data=await driveApi(accessToken,base+"Remark!A:D");
+        const rows=(data.values||[]).slice(1),remarks={};
+        for(const row of rows){const code=String(row[0]||"").trim();if(code)remarks[code]={remark:String(row[1]||""),updatedBy:String(row[2]||""),updatedAt:String(row[3]||"")};}
+        return send({success:true,remarks,spreadsheetUrl:spreadsheet.webViewLink||("https://docs.google.com/spreadsheets/d/"+spreadsheet.id+"/edit")});
+      }
+      const productCode=String(body.productCode||"").trim(),remark=String(body.remark||"").trim();
+      if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
+      if(remark.length>500)return send({success:false,message:"Remark maksimal 500 karakter."},400);
+      const updatedAt=new Date().toISOString(),updatedBy=String(session.name||session.sub||"User").slice(0,100);
+      await driveApi(accessToken,base+"Remark!A:D:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({values:[[productCode,remark,updatedBy,updatedAt]]})});
+      return send({success:true,productCode,remark,updatedBy,updatedAt,spreadsheetUrl:spreadsheet.webViewLink||("https://docs.google.com/spreadsheets/d/"+spreadsheet.id+"/edit")});
+    }
+
     // Warehouse photo metadata is read from Google Drive itself, avoiding shared-index write races.
     if(path==="/warehouse-photos"&&(method==="GET"||method==="POST"||method==="DELETE")){
       const auth=String(req.headers.authorization||"");const token=auth.startsWith("Bearer ")?auth.slice(7):"";
