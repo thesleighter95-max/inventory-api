@@ -610,6 +610,7 @@ async function driveApi(accessToken,url,options={}){
 
     // Shared Warehouse remarks are stored as an append-only log in a dedicated Google Spreadsheet.
     if(path==="/warehouse-remarks"&&(method==="GET"||method==="POST")){
+      try{
       const auth=String(req.headers.authorization||"");const token=auth.startsWith("Bearer ")?auth.slice(7):"";
       const session=verifyPdaSession(token);if(!session)return send({success:false,message:"Sesi PDA Mini tidak valid atau sudah berakhir. Silakan login kembali."},401);
       const accessToken=await getGoogleDriveAccessToken();
@@ -635,8 +636,11 @@ async function driveApi(accessToken,url,options={}){
       const updatedAt=new Date().toISOString(),updatedBy=String(session.name||session.sub||"User").slice(0,100);
       await driveApi(accessToken,base+"Remark!A:D:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({values:[[productCode,remark,updatedBy,updatedAt]]})});
       return send({success:true,productCode,remark,updatedBy,updatedAt,spreadsheetUrl:spreadsheet.webViewLink||("https://docs.google.com/spreadsheets/d/"+spreadsheet.id+"/edit")});
+      }catch(error){
+        console.error("Warehouse remarks API:",error);
+        return send({success:false,message:String(error&&error.message||error)},502);
+      }
     }
-
     // Warehouse photo metadata is read from Google Drive itself, avoiding shared-index write races.
     if(path==="/warehouse-photos"&&(method==="GET"||method==="POST"||method==="DELETE")){
       const auth=String(req.headers.authorization||"");const token=auth.startsWith("Bearer ")?auth.slice(7):"";
