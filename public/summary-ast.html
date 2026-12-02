@@ -825,9 +825,9 @@ async function renderWarehouseOnly(){
  const cats=new Set(warehouseProducts.map(p=>p.cat).filter(Boolean));
  $('warehouseSkuCount').textContent=fmt(warehouseProducts.length);
  $('warehouseQty').textContent=fmt(warehouseProducts.reduce((s,p)=>s+p.qty,0));
- // Foto dan Remark adalah fitur tambahan; kegagalan memuat keduanya tidak boleh menggagalkan daftar AST.
+ // Foto harus dimuat lebih dahulu seperti versi sebelum kolom Remark ditambahkan.
+ // Pemuatan Remark berjalan terpisah agar API Spreadsheet tidak menahan proses foto di WebView APK.
  const warehouseWarnings=[];
- try{await loadWarehouseRemarks(true)}catch(error){console.warn('Remark Warehouse tidak tersedia:',error);warehouseWarnings.push('Remark tidak termuat')}
  try{await loadWarehousePhotos(true)}catch(error){
   console.warn('Indeks foto tidak tersedia; daftar artikel tetap ditampilkan:',error);
   warehousePhotos={};warehousePhotoLoaded=false;
@@ -843,6 +843,17 @@ async function renderWarehouseOnly(){
  $('warehouseHint').textContent='Data live dari sheet AST • '+fmt(astRows.length)+' baris diperiksa'+(warehouseWarnings.length?' • '+warehouseWarnings.join(' • '):'');
  $('warehouseTableWrap').style.display='block';$('warehousePager').style.display='flex';
  renderWarehouseRows();
+ // Remark is deliberately non-blocking; update visible fields after its independent request completes.
+ loadWarehouseRemarks(true).then(remarks=>{
+  document.querySelectorAll('.warehouse-remark-input[data-remark-code]').forEach(input=>{
+   const code=input.getAttribute('data-remark-code');
+   if(document.activeElement!==input)input.value=(remarks[code]||{}).remark||'';
+  });
+  document.querySelectorAll('.warehouse-remark-status[data-remark-status]').forEach(status=>{
+   const code=status.getAttribute('data-remark-status'),item=remarks[code];
+   if(item&&item.updatedBy)status.textContent='Diubah: '+item.updatedBy;
+  });
+ }).catch(error=>console.warn('Remark Warehouse tidak tersedia:',error));
 }
 function getSelectedWarehouseCategories(){
  return [...$('warehouseCategory').options].filter(o=>o.selected&&o.value!=='').map(o=>String(o.value).trim());
