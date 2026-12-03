@@ -533,7 +533,7 @@ function drivePhotoProxyUrl(fileId,size="full"){
       const listFiles=async()=>{
         const files=[];let pageToken="";
         do{
-          const params=new URLSearchParams({q:"'"+folderId+"' in parents and trashed=false",fields:"nextPageToken,files(id,name,mimeType,appProperties,modifiedTime)",pageSize:"100"});
+          const params=new URLSearchParams({q:"'"+folderId+"' in parents and trashed=false",fields:"nextPageToken,files(id,name,mimeType,appProperties,modifiedTime)",pageSize:"1000"});
           if(pageToken)params.set("pageToken",pageToken);
           const page=await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files?"+params.toString());
           files.push(...(page.files||[]));pageToken=page.nextPageToken||"";
