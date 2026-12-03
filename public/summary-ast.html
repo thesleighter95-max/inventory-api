@@ -334,7 +334,7 @@
  #warehouseView #warehouseReset{grid-column:auto;}
 }
 </style>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script><script src="/photo-session.js"></script>
 <style id="ast-clean-layout-v1">
 /* Sembunyikan header informasi yang ditandai tanpa mengubah proses data/refresh/export. */
 .simple-shell > .main > .top { display:none !important; }
@@ -688,7 +688,7 @@ let warehousePhotos={},warehousePhotoLoaded=false,warehousePhotoLoading=null,war
 async function loadWarehousePhotos(forceRefresh=false){
  if(warehousePhotoLoading)return warehousePhotoLoading;
  if(warehousePhotoLoaded&&!forceRefresh)return warehousePhotos;
- warehousePhotoLoading=(async()=>{const token=warehouseSessionToken();if(!token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');const response=await fetch('/api/warehouse-photos',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Gagal mengambil foto display.');warehousePhotos=data.photos||{};warehousePhotoLoaded=true;return warehousePhotos})();
+ warehousePhotoLoading=(async()=>{const token=warehouseSessionToken();if(!token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');const response=await window.pdaPhotoFetch('/api/warehouse-photos',{headers:{Authorization:'Bearer '+token}});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Gagal mengambil foto display.');warehousePhotos=data.photos||{};warehousePhotoLoaded=true;return warehousePhotos})();
  try{return await warehousePhotoLoading}finally{warehousePhotoLoading=null}
 }
 function openWarehousePhoto(productCode){const photo=warehousePhotos[productCode];const imageUrl=photo&&(photo.thumbnailUrl||photo.viewUrl);if(!imageUrl)return;const modal=$('warehousePhotoPreview');const image=$('warehousePhotoPreviewImage');image.src=imageUrl;modal.hidden=false;modal.style.display='flex';document.body.style.overflow='hidden';}
@@ -697,7 +697,7 @@ async function uploadWarehousePhoto(file,productCode){const token=warehouseSessi
 async function deleteWarehousePhoto(productCode){const token=warehouseSessionToken();if(!token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');const response=await fetch('/api/warehouse-photos',{method:'DELETE',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({productCode})});const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch(e){data={message:raw||'Server mengirim respons yang tidak terbaca.'}}if(!response.ok||!data.success)throw new Error(data.message||data.detail||('Hapus foto gagal (HTTP '+response.status+').'));delete warehousePhotos[productCode];warehousePhotoLoaded=true;}
 
  const WAREHOUSE_PAGE_SIZE=10;
-function warehouseSessionToken(){try{const raw=localStorage.getItem('inv_sess_v1');if(!raw)return '';const session=JSON.parse(decodeURIComponent(escape(atob(raw))));return session&&session.exp>Date.now()?String(session.t||''):''}catch(e){return ''}}
+function warehouseSessionToken(){try{const raw=localStorage.getItem('inv_sess_v1');if(!raw)return '';const session=JSON.parse(decodeURIComponent(escape(atob(raw))));return session?String(session.t||''):' '}catch(e){return ''}}
 function renderWarehouseCategorySummary(){
  const grouped=new Map();
  warehouseProducts.forEach(product=>{
