@@ -2381,6 +2381,9 @@ body:has(#mainApp > .dsh-embedded-panel.active) { padding:0 !important; }
     <iframe class="dsh-embedded-frame" src="/seasonal.html" title="Dashboard Seasonal" loading="lazy"></iframe>
   </div>
   <div id="dshImplementasiPanel" class="panel-container dsh-embedded-panel"><iframe class="dsh-embedded-frame" src="/implementasi.html" title="Implementasi Price Card / BBLM" loading="lazy"></iframe></div>
+  <div id="dshNiePanel" class="panel-container dsh-embedded-panel">
+    <iframe class="dsh-embedded-frame" src="/nie/index.html" title="Application NIE" loading="lazy"></iframe>
+  </div>
   <div id="dshAstSummaryPanel" class="panel-container dsh-embedded-panel">
     <iframe class="dsh-embedded-frame" src="/summary-ast.html?view=summary" title="AST 2026 Summary" loading="lazy"></iframe>
   </div>
@@ -4508,7 +4511,11 @@ function renderUserNav(){
     '<div class="nav-item flex-1 flex flex-col items-center cursor-pointer text-gray-500 py-1" onclick="window.open(\'https://pog-mataram.netlify.app/\',\'_blank\')"><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg><span class="text-[10px] font-medium">POG</span></div>'+
     '<div id="navCst" class="nav-item flex-1 flex flex-col items-center cursor-pointer text-gray-500 py-1" onclick="window.location.href=\'https://digital-inventory-lottemart.netlify.app/cst\'"><div class="nav-indicator absolute top-0 w-12 h-1 rounded-b-full" style="background:#10b981;opacity:0;transform:scaleX(0);transition:all .3s;"></div><svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h16v16H4z M8 8h8v8H8z"/></svg><span class="text-[9px] font-semibold" style="color:#34d399;">CST</span></div>'+
     '<div id="navImplementasi" class="nav-item flex-1 flex flex-col items-center cursor-pointer text-gray-500 py-1" onclick="switchMainTab(\'implementasi\')"><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg><span class="text-[9px] font-semibold" style="color:#fbbf24;">Implementasi</span></div>'+
-'<div id="navAbsensi" class="nav-item flex-1 flex flex-col items-center cursor-pointer text-gray-500 py-1" onclick="switchMainTab(\'absensi\')"><div class="nav-indicator absolute top-0 w-12 h-1 rounded-b-full" style="background:#3b82f6;opacity:0;transform:scaleX(0);transition:all .3s;"></div><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span class="text-[9px] font-semibold">Absensi</span></div>'+
+'<div id="navApplicationGroup" class="nav-item ast-menu-parent flex items-center cursor-pointer text-gray-500 py-2" onclick="toggleApplicationSubmenu()"><svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h16v16H4z M8 8h8v8H8z M9 2v4m6-4v4"/></svg><span class="text-[10px] font-medium">Application</span><svg class="ast-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg></div>' +
+    '<div id="navApplicationSubmenu" class="ast-submenu" style="display:none">' +
+    '<div id="navApplicationNIE" class="nav-item ast-subitem flex items-center cursor-pointer text-gray-500" onclick="switchMainTab(\'nie\')"><span class="text-[9px] font-semibold">NIE</span></div>' +
+    '</div>' +
+    '<div id="navAbsensi" class="nav-item flex-1 flex flex-col items-center cursor-pointer text-gray-500 py-1" onclick="switchMainTab(\'absensi\')"><div class="nav-indicator absolute top-0 w-12 h-1 rounded-b-full" style="background:#3b82f6;opacity:0;transform:scaleX(0);transition:all .3s;"></div><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span class="text-[9px] font-semibold">Absensi</span></div>'+
     '<div id="navReportAbsensi" style="display:none" class="nav-item flex-1 flex flex-col items-center cursor-pointer text-gray-500 py-2" onclick="openReportAbsensi()"><div class="nav-indicator absolute top-0 w-12 h-1 rounded-b-full" style="background:#22c55e;opacity:0;transform:scaleX(0);transition:all .3s;"></div><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 19V5m0 14h16M8 15V9m4 6V5m4 10v-4m4 4V7"/></svg><span class="text-[9px] font-semibold" style="color:#86efac;">Report Absensi</span></div>' +
     '<div class="nav-item flex-1 flex flex-col items-center cursor-pointer text-gray-500 py-1" onclick="logout()"><svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg><span class="text-[10px] font-medium">Logout</span></div>';
   lucide.createIcons();
@@ -5579,6 +5586,16 @@ function openDashboardSubmenu(){
   var box=document.getElementById("navDashboardSubmenu"),parent=document.getElementById("navDashboardGroup");
   if(box)box.style.display="flex";if(parent)parent.classList.add("open");
 }
+function toggleApplicationSubmenu(){
+  var box=document.getElementById("navApplicationSubmenu"),parent=document.getElementById("navApplicationGroup");
+  if(!box||!parent)return;
+  var opening=box.style.display==="none"||!box.style.display;
+  box.style.display=opening?"flex":"none";parent.classList.toggle("open",opening);
+}
+function openApplicationSubmenu(){
+  var box=document.getElementById("navApplicationSubmenu"),parent=document.getElementById("navApplicationGroup");
+  if(box)box.style.display="flex";if(parent)parent.classList.add("open");
+}
 function toggleAstSubmenu(){
   var box=document.getElementById("navAstSubmenu"),parent=document.getElementById("navAstGroup");
   if(!box||!parent)return;
@@ -6031,6 +6048,7 @@ function switchMainTab(tab){
   else if(tab==="cat1"){$("dshCat1Panel").classList.add("active");document.body.classList.remove("light-mode");openDashboardSubmenu();activateNav("navDashboardGroup");activateNav("navDashboardCat1");setMarquee(false);}
   else if(tab==="seasonal"){$("dshSeasonalPanel").classList.add("active");document.body.classList.remove("light-mode");openDashboardSubmenu();activateNav("navDashboardGroup");activateNav("navDashboardSeasonal");setMarquee(false);}
   else if(tab==="implementasi"){$("dshImplementasiPanel").classList.add("active");document.body.classList.remove("light-mode");setMarquee(false);activateNav("navImplementasi");}
+  else if(tab==="nie"){$("dshNiePanel").classList.add("active");document.body.classList.remove("light-mode");openApplicationSubmenu();activateNav("navApplicationGroup");activateNav("navApplicationNIE");setMarquee(false);}
   else if(tab==="astSummary"){$("dshAstSummaryPanel").classList.add("active");document.body.classList.remove("light-mode");openAstSubmenu();activateNav("navAstGroup");activateNav("navAstSummary");setMarquee(false);}
   else if(tab==="astSector"){$("dshAstSectorPanel").classList.add("active");document.body.classList.remove("light-mode");openAstSubmenu();activateNav("navAstGroup");activateNav("navAstSector");setMarquee(false);}
   else if(tab==="astWarehouse"){$("dshAstWarehousePanel").classList.add("active");document.body.classList.remove("light-mode");openAstSubmenu();activateNav("navAstGroup");activateNav("navAstWarehouse");setMarquee(false);}
