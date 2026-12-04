@@ -1,7 +1,7 @@
 (function(){
   const root=window.parent&&window.parent!==window?window.parent:window;
   function readSession(){try{const raw=root.localStorage.getItem('inv_sess_v1');if(!raw)return null;return JSON.parse(decodeURIComponent(escape(atob(raw))))}catch(e){return null}}
-  function saveSession(username,name,token,expiresIn){const previous=readSession()||{};const session={n:name||previous.n||username,u:username,a:false,exp:Date.now()+(Number(expiresIn)||604800)*1000,t:token};root.localStorage.setItem('inv_sess_v1',btoa(unescape(encodeURIComponent(JSON.stringify(session)))))}
+  function saveSession(username,name,token,expiresIn){const previous=readSession()||{};const session={n:name||previous.n||username,u:username,a:false,exp:Date.now()+(Number(expiresIn)||31536000)*1000,t:token};root.localStorage.setItem('inv_sess_v1',btoa(unescape(encodeURIComponent(JSON.stringify(session)))))}
   async function renewSession(){
     const cap=root.Capacitor||window.Capacitor,plugin=cap&&cap.Plugins&&cap.Plugins.NativeBiometric,server='https://pda-mini-mataram.vercel.app';
     if(!plugin)throw new Error('Sesi foto berakhir. Login ulang diperlukan karena fitur Ingat Saya tidak tersedia di APK ini.');
