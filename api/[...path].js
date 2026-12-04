@@ -12,7 +12,7 @@ function issuePdaSession(username, namaLengkap, role = "user", ttlSeconds = 8 * 
   if (!PDA_SESSION_SECRET || PDA_SESSION_SECRET.length < 32) throw new Error("SESSION_SECRET belum dikonfigurasi dengan benar di Vercel");
   const payload = Buffer.from(JSON.stringify({
     sub: String(username), name: String(namaLengkap || username), role: role,
-    iss: "pda-mini", iat: Math.floor(Date.now()/1000), exp: Math.floor(Date.now()/1000)+Math.max(60, Math.min(Number(ttlSeconds)||8*60*60, 7*24*60*60))
+    iss: "pda-mini", iat: Math.floor(Date.now()/1000), exp: Math.floor(Date.now()/1000)+Math.max(60, Math.min(Number(ttlSeconds)||8*60*60, 365*24*60*60))
   })).toString("base64url");
   const sig = createHmac("sha256", PDA_SESSION_SECRET).update(payload).digest("base64url");
   return payload + "." + sig;
@@ -977,7 +977,7 @@ function drivePhotoProxyUrl(fileId,size="full"){
       const namaLengkap = String(user.namaLengkap || user.name || username);
       try {
         const isAndroidApp = String(body.clientPlatform || "").toLowerCase() === "android";
-        const sessionTtl = isAndroidApp ? 7 * 24 * 60 * 60 : 8 * 60 * 60;
+        const sessionTtl = isAndroidApp ? 365 * 24 * 60 * 60 : 8 * 60 * 60;
         const accessToken = issuePdaSession(username, namaLengkap, "user", sessionTtl);
         return send({ success: true, namaLengkap, accessToken, expiresIn: sessionTtl });
       } catch (e) {
