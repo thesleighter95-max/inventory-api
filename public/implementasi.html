@@ -12,7 +12,7 @@
 (()=>{'use strict';
 const CSV_URL='https://docs.google.com/spreadsheets/d/e/2PACX-1vSb7Erg3xrvqevZZ-bxnuUQ3IYt3wVCFYT6VNMZdIEP_ASJyT2On2Mmn9gnp3yzdLKNZfcLrWZ0rBNi/pub?output=csv';
 const $=id=>document.getElementById(id);let rows=[],photos={},target='',busy=false,statusFilter='all',filteredRows=[],sortKey='',sortDir='asc',pageIndex=0,photoRefreshKey='';
-function getToken(){try{const raw=localStorage.getItem('inv_sess_v1');if(!raw)return '';const x=JSON.parse(decodeURIComponent(escape(atob(raw))));return x&&x.exp>Date.now()?String(x.t||''):''}catch(e){return ''}}
+function getToken(){try{const raw=localStorage.getItem('inv_sess_v1');if(!raw)return '';const x=JSON.parse(decodeURIComponent(escape(atob(raw))));return x?String(x.t||''):''}catch(e){return ''}}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function parseCSV(s){const out=[];let row=[],v='',q=false;for(let i=0;i<s.length;i++){const c=s[i],n=s[i+1];if(q){if(c==='"'&&n==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"')q=true;else if(c===','){row.push(v);v=''}else if(c==='\n'){row.push(v.replace(/\r$/,''));out.push(row);row=[];v=''}else v+=c}if(v||row.length){row.push(v.replace(/\r$/,''));out.push(row)}return out.filter(r=>r.some(x=>String(x).trim()))}
 function col(h,key){return h.findIndex(x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'')===key)}
