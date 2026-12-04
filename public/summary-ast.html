@@ -697,7 +697,7 @@ async function uploadWarehousePhoto(file,productCode){const token=warehouseSessi
 async function deleteWarehousePhoto(productCode){const token=warehouseSessionToken();if(!token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');const response=await fetch('/api/warehouse-photos',{method:'DELETE',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({productCode})});const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch(e){data={message:raw||'Server mengirim respons yang tidak terbaca.'}}if(!response.ok||!data.success)throw new Error(data.message||data.detail||('Hapus foto gagal (HTTP '+response.status+').'));delete warehousePhotos[productCode];warehousePhotoLoaded=true;}
 
  const WAREHOUSE_PAGE_SIZE=10;
-function warehouseSessionToken(){try{const raw=localStorage.getItem('inv_sess_v1');if(!raw)return '';const session=JSON.parse(decodeURIComponent(escape(atob(raw))));return session?String(session.t||''):' '}catch(e){return ''}}
+function warehouseSessionToken(){try{const raw=localStorage.getItem('inv_sess_v1');if(!raw)return '';const session=JSON.parse(decodeURIComponent(escape(atob(raw))));return session?String(session.t||''):''}catch(e){return ''}}
 function renderWarehouseCategorySummary(){
  const grouped=new Map();
  warehouseProducts.forEach(product=>{
