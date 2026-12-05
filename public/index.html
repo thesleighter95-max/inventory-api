@@ -4017,10 +4017,11 @@ var DSH_IS_ANDROID_APP=!!(window.Capacitor&&typeof window.Capacitor.isNativePlat
 var SESSION_TTL=DSH_IS_ANDROID_APP?365*24*60*60*1000:8*60*60*1000; // APK 365 hari, browser tetap 8 jam
 try{if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",dshInitRememberLogin);else dshInitRememberLogin();}catch(e){}
 
-function sessionSave(nama,user,admin,accessToken){
+function sessionSave(nama,user,admin,accessToken,nieToken){
   try{
     var d={n:nama,u:user,a:!!admin,exp:Date.now()+SESSION_TTL};
     if(accessToken)d.t=accessToken;
+    if(nieToken)d.nieToken=nieToken;
     localStorage.setItem(SESSION_KEY,btoa(unescape(encodeURIComponent(JSON.stringify(d)))));
   }catch(e){}
 }
@@ -4357,9 +4358,9 @@ function parseNum(s){
   return parseFloat(String(s).replace(/[\.,]/g,""))||0;
 }
 
-function doUserLogin(namaLengkap,user,accessToken){
+function doUserLogin(namaLengkap,user,accessToken,nieToken){
   currentUserNameInv=namaLengkap;currentUsernameRaw=user;isAdmin=false;kirimLog(user);kirimAktivitas("login","User login: "+namaLengkap);
-  sessionSave(namaLengkap,user,false,accessToken);
+  sessionSave(namaLengkap,user,false,accessToken,nieToken);
   recordAccessSource(accessToken);
   if(window.dshRegisterPush)window.dshRegisterPush();
   $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);
@@ -7176,7 +7177,7 @@ function downloadTemplateBBLM(){
       .then(function(res){
         var d=res.data||{};
         if(d.success && d.accessToken){
-          doUserLogin(d.namaLengkap||user,user,d.accessToken);
+          doUserLogin(d.namaLengkap||user,user,d.accessToken,d.nieToken);
           return;
         }
         if(errorEl)errorEl.innerText=d.suspended?"Akun Anda ditangguhkan oleh admin.":"Password salah, klik link Hubungi Admin jika lupa password.";
