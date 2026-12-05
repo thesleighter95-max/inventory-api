@@ -109,16 +109,33 @@ function exportSession(){
   const headers=["Barcode","Prod Name","Stock Qty","NIE","Exp Date","Tgl Terbit NIE","Expi NIE","Cd Vendor","Vendor Name"];
   const values=rows.map(x=>[x.barcode,x.name,x.stock,x.nie,x.expDate,x.tglTerbit,x.expNie,x.vendorCode,x.vendorName]);
   const xmlEsc=v=>String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
-  // SpreadsheetML menetapkan semua sel sebagai String; barcode dan NIE tidak akan
-  // dikonversi Excel menjadi angka ilmiah atau kehilangan nol di depan.
-  const rowXml=(cells)=>"<Row>"+cells.map(v=>'<Cell><Data ss:Type="String">'+xmlEsc(v)+'</Data></Cell>').join("")+"</Row>";
-  const table=[rowXml(headers),...values.map(rowXml)].join("");
+  const cell=(v,type="String")=>{
+    if(v==null||String(v).trim()==="")return "<Cell/>";
+    if(type==="Number"){
+      const n=Number(String(v).replace(/,/g,""));
+      return Number.isFinite(n)?'<Cell><Data ss:Type="Number">'+n+'</Data></Cell>':"<Cell/>";
+    }
+    if(type==="DateTime"){
+      let s=String(v).trim(),iso="";
+      if(/^\d{4}-\d{2}-\d{2}$/.test(s))iso=s+"T00:00:00.000";
+      else{
+        const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+        if(m)iso=m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0")+"T00:00:00.000";
+      }
+      return iso?'<Cell ss:StyleID="Date"><Data ss:Type="DateTime">'+xmlEsc(iso)+'</Data></Cell>':'<Cell><Data ss:Type="String">'+xmlEsc(s)+'</Data></Cell>';
+    }
+    return '<Cell><Data ss:Type="String">'+xmlEsc(v)+'</Data></Cell>';
+  };
+  const types=["String","String","Number","String","DateTime","DateTime","DateTime","String","String"];
+  const rowXml=(cells,isHeader)=>"<Row>"+cells.map((v,i)=>cell(v,isHeader?"String":types[i])).join("")+"</Row>";
+  const table=[rowXml(headers,true),...values.map(r=>rowXml(r,false))].join("");
   const xml='<?xml version="1.0" encoding="UTF-8"?>'+
     '<?mso-application progid="Excel.Sheet"?>'+
     '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" '+
     'xmlns:o="urn:schemas-microsoft-com:office:office" '+
     'xmlns:x="urn:schemas-microsoft-com:office:excel" '+
     'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+
+    '<Styles><Style ss:ID="Date"><NumberFormat ss:Format="yyyy-mm-dd"/></Style></Styles>'+
     '<Worksheet ss:Name="Hasil Scan NIE"><Table>'+table+'</Table></Worksheet></Workbook>';
   const blob=new Blob(["\uFEFF",xml],{type:"application/vnd.ms-excel;charset=utf-8"});
   const url=URL.createObjectURL(blob),a=document.createElement("a");
