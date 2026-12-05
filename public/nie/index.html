@@ -34,7 +34,7 @@ async function fetchFreshInventory(){let r=await fetch(INVENTORY_URL+(INVENTORY_
 async function fetchNieData(){let j=await api("list",{});if(!Array.isArray(j.results))throw Error("Respons API list tidak memiliki results berbentuk array.");nieRows=j.results;mergeData();renderMaster();$("status").style.color="";}
 async function loadAll(force){
   $("status").textContent="Membuka data...";
-  if(force){await fetchFreshInventory();await fetchNieData();return}
+  if(force){await Promise.all([fetchFreshInventory(),fetchNieData()]);return}
   // Pakai snapshot IndexedDB yang sama dengan menu Inventory agar halaman langsung interaktif.
   let snapshot=await readInventorySnapshotFast();
   if(snapshot){inventory=snapshot;mergeData();renderMaster();$("status").textContent="Data tersimpan ditampilkan · sinkronisasi...";
@@ -43,8 +43,7 @@ async function loadAll(force){
     return;
   }
   $("status").textContent="Mengambil data awal...";
-  await fetchFreshInventory();
-  await fetchNieData();
+  await Promise.all([fetchFreshInventory(),fetchNieData()]);
 }
 function statusNie(p){let n=p.nieData;if(!n||!String(n.nie||"").trim())return"belum";let d=dateVal(n.expNie);if(d&&d<new Date().toISOString().slice(0,10))return"expired";return"ada"}
 function show(p){selected=p;let n=p.nieData||{};original={nie:n.nie||"",expDate:dateVal(n.expDate),tglTerbit:dateVal(n.tglTerbit),expNie:dateVal(n.expNie),vendorCode:n.vendorCode||"",vendorName:n.vendorName||""};$("detail").hidden=false;$("name").textContent=p.name||"-";$("code").textContent="ProdCode: "+p.code;$("barcode").textContent=p.barcodes.join(" / ")||"-";$("stock").textContent=p.stock||"0";$("category").textContent=p.category||"-";$("productStatus").textContent=p.status||"-";$("nieStatus").textContent=statusNie(p)==="ada"?"Sudah Ada NIE":statusNie(p)==="expired"?"NIE Kedaluwarsa":"Belum Ada NIE";$("nieStatus").className="pill "+(statusNie(p)==="ada"?"good":"warn");["nie","expDate","tglTerbit","expNie","vendorCode","vendorName"].forEach(k=>$(k).value=original[k]);msg("");}
