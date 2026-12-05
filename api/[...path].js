@@ -964,6 +964,21 @@ function drivePhotoProxyUrl(fileId,size="full"){
       catch (e) { return send({ success: false, message: e.message }, 503); }
     }
 
+    // Issue a short-lived NIE-only token for an already authenticated PDA session.
+    // This also upgrades older browser/APK sessions created before nieToken was stored.
+    if (path === "/nie-session" && method === "POST") {
+      const pdaSession = verifyPdaSession(body.accessToken);
+      if (!pdaSession) return send({ success: false, message: "Sesi PDA Mini tidak valid atau kedaluwarsa." }, 401);
+      const now = Math.floor(Date.now() / 1000);
+      const remaining = Math.max(60, Math.min(Number(pdaSession.exp) - now, 365 * 24 * 60 * 60));
+      try {
+        const nieToken = issueNieSession(pdaSession.sub, remaining);
+        return send({ success: true, nieToken, expiresIn: remaining });
+      } catch (e) {
+        return send({ success: false, message: String(e.message || e) }, 503);
+      }
+    }
+
     if (path === "/login" && method === "POST") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "").trim();
