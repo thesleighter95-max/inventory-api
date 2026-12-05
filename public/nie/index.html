@@ -35,8 +35,8 @@ async function getNieSessionToken(){try{
   return d.nieToken;
 }catch(e){throw e}}
 async function api(action,params){if(!API_URL)throw Error("URL Apps Script belum dikonfigurasi.");let token=await getNieSessionToken();let r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({...params,action,token}),cache:"no-store"});let j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Permintaan gagal");return j}
-function show(p){product=p;original={nie:p.nie||"",expDate:dateVal(p.expDate),tglTerbit:dateVal(p.tglTerbit),expNie:dateVal(p.expNie)};$("detail").hidden=false;$("name").textContent=p.name||"-";$("code").textContent="Kode: "+(p.code||"-");$("barcode").textContent=p.barcode||"-";$("stock").textContent=p.stockQty||"0";$("vendorCode").textContent=p.vendorCode||"-";$("vendorName").textContent=p.vendorName||"-";$("nie").value=original.nie;$("expDate").value=original.expDate;$("tglTerbit").value=original.tglTerbit;$("expNie").value=original.expNie;say("")}
-function selectProduct(p){$("resultList").hidden=true;show(p)}
+function show(p){product=p;original={nie:p.nie||"",expDate:dateVal(p.expDate),tglTerbit:dateVal(p.tglTerbit),expNie:dateVal(p.expNie)};$("detail").hidden=false;$("name").textContent=p.name||"-";$("code").textContent="Kode: "+(p.code||"-");$("barcode").textContent=p.barcode||"-";$("stock").textContent=p.stockQty||"0";$("vendorCode").textContent=p.vendorCode||"-";$("vendorName").textContent=p.vendorName||"-";$("nie").value=original.nie;$("expDate").value=original.expDate;$("tglTerbit").value=original.tglTerbit;$("expNie").value=original.expNie;say("");setTimeout(function(){$("detail").scrollIntoView({behavior:"smooth",block:"start"});$("name").setAttribute("tabindex","-1");$("name").focus({preventScroll:true})},40)}
+function selectProduct(p){$("resultList").hidden=true;$("resultList").innerHTML="";show(p)}
 function renderResults(items){
  const box=$("resultList");box.innerHTML="";box.hidden=false;
  items.forEach(function(p){
