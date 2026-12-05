@@ -17,6 +17,17 @@ function issuePdaSession(username, namaLengkap, role = "user", ttlSeconds = 8 * 
   const sig = createHmac("sha256", PDA_SESSION_SECRET).update(payload).digest("base64url");
   return payload + "." + sig;
 }
+function issueNieSession(username, ttlSeconds = 8 * 60 * 60) {
+  const secret = process.env.NIE_SESSION_SECRET || "";
+  if (!secret || secret.length < 32) throw new Error("NIE_SESSION_SECRET belum dikonfigurasi dengan benar di Vercel");
+  const now = Math.floor(Date.now() / 1000);
+  const payload = Buffer.from(JSON.stringify({
+    sub: String(username), scope: "nie:readwrite", iss: "dsh-nie",
+    iat: now, exp: now + Math.max(60, Math.min(Number(ttlSeconds) || 8 * 60 * 60, 365 * 24 * 60 * 60))
+  })).toString("base64url");
+  const sig = createHmac("sha256", secret).update(payload).digest("base64url");
+  return payload + "." + sig;
+}
 export function verifyPdaSession(token) {
   try {
     if (!PDA_SESSION_SECRET || typeof token !== "string") return null;
@@ -979,7 +990,8 @@ function drivePhotoProxyUrl(fileId,size="full"){
         const isAndroidApp = String(body.clientPlatform || "").toLowerCase() === "android";
         const sessionTtl = isAndroidApp ? 365 * 24 * 60 * 60 : 8 * 60 * 60;
         const accessToken = issuePdaSession(username, namaLengkap, "user", sessionTtl);
-        return send({ success: true, namaLengkap, accessToken, expiresIn: sessionTtl });
+        const nieToken = issueNieSession(username, sessionTtl);
+        return send({ success: true, namaLengkap, accessToken, nieToken, expiresIn: sessionTtl });
       } catch (e) {
         return send({ success: false, message: String(e.message || e) }, 503);
       }
