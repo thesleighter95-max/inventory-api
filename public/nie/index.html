@@ -51,12 +51,83 @@ function show(p){selected=p;let n=p.nieData||{};original={nie:n.nie||"",expDate:
 function normalizeBarcode(v){return String(v||"").trim().replace(/^0+/,"")}function search(q){let raw=q.trim().toLowerCase(),digits=raw.replace(/\D/g,"");if(!raw)return[];let exact=catalog.filter(p=>p.barcodes.some(b=>b===q.trim()));if(exact.length)return exact;let norm=catalog.filter(p=>p.barcodes.some(b=>normalizeBarcode(b)===normalizeBarcode(q)));if(norm.length)return norm;let numeric=Number(normalizeBarcode(q));if(Number.isFinite(numeric)&&numeric>0){let byNumeric=catalog.filter(p=>p.barcodes.some(b=>{let n=Number(normalizeBarcode(b));return Number.isFinite(n)&&n===numeric}));if(byNumeric.length)return byNumeric}let byCode=catalog.filter(p=>p.code.toLowerCase()===raw||p.code.replace(/\D/g,"")===digits);if(byCode.length)return byCode;let words=raw.split(/\s+/);return catalog.filter(p=>words.every(w=>(p.name+" "+p.code).toLowerCase().includes(w))).slice(0,40)}
 function renderSearch(list){let box=$("searchResults");box.innerHTML="";box.hidden=false;list.forEach(p=>{let b=document.createElement("button");b.className="item";b.innerHTML='<span><strong>'+esc(p.name)+'</strong><small>ProdCode: '+esc(p.code)+' · Barcode: '+esc(p.barcodes.join(" / ")||"-")+' · Category: '+esc(p.category||"-")+'</small></span><span><b>Stok '+esc(p.stock||"0")+'</b><br><small>'+ (statusNie(p)==="ada"?"NIE tersedia":"NIE belum ada")+'</small></span>';b.onclick=()=>{box.hidden=true;box.replaceChildren();show(p);msg("Artikel dipilih. Detail artikel ditampilkan. Tekan Simpan untuk memasukkannya ke Hasil Scan.","ok");$("detail").scrollIntoView({behavior:"smooth",block:"start"})};box.appendChild(b)})}
 async function find(){let q=$("q").value.trim();if(!q)return;$("find").disabled=true;$("detail").hidden=true;$("searchResults").hidden=true;msg("Mencari artikel...");try{if(!catalog.length)await loadAll(false);let list=search(q);if(!list.length)msg("Artikel tidak ditemukan di Inventory.","err");else{renderSearch(list);msg("Ditemukan "+list.length+" artikel. Pilih artikel yang sesuai dari daftar.","ok")}}catch(e){msg(e.message,"err")}finally{$("find").disabled=false}}
-async function save(){if(!selected)return;$("save").disabled=true;msg("Menyimpan data NIE...");let payload={row:selected.nieData?.row||0,code:selected.code,barcode:selected.barcodes[0]||"",name:selected.name,nie:$("nie").value.trim(),expDate:$("expDate").value,tglTerbit:$("tglTerbit").value,expNie:$("expNie").value,vendorCode:original.vendorCode||"",vendorName:original.vendorName||""};try{let saveResult=await api("save",payload);let updated={...payload,row:saveResult.row||selected.nieData?.row||0,stockQty:selected.stock};selected.nieData=updated;let ix=nieRows.findIndex(x=>String(x.code).trim()===selected.code);if(ix>=0)nieRows[ix]={...nieRows[ix],...updated};else nieRows.push(updated);renderMaster();try{await api("scanlog",{code:selected.code,barcode:selected.barcodes[0]||"",name:selected.name,stock:selected.stock,category:selected.category,nie:payload.nie,expDate:payload.expDate,tglTerbit:payload.tglTerbit,expNie:payload.expNie,vendorCode:payload.vendorCode,vendorName:payload.vendorName});}catch(logError){throw Error("Data NIE berhasil disimpan, tetapi log hasil scan gagal: "+logError.message)}await loadScanLog();let si=sessionItems.find(x=>x.code===selected.code);if(!si){sessionItems.push({code:selected.code,name:selected.name,barcodes:selected.barcodes.join(" / "),stock:selected.stock,category:selected.category,firstAt:new Date().toISOString(),nie:payload.nie});}else{si.nie=payload.nie;}renderSession();$("nieStatus").textContent=payload.nie?"Sudah Ada NIE":"Belum Ada NIE";$("nieStatus").className="pill "+(payload.nie?"good":"warn");msg("Data NIE dan hasil scan berhasil disimpan.","ok");$("q").value="";$("q").focus()}catch(e){msg(e.message,"err")}finally{$("save").disabled=false}}
+async function save(){
+  if(!selected)return;
+  $("save").disabled=true;
+  msg("Menyimpan data NIE dan riwayat scan...");
+  const payload={
+    row:selected.nieData?.row||0,
+    code:selected.code,
+    barcode:selected.barcodes[0]||"",
+    name:selected.name,
+    stock:selected.stock,
+    nie:$("nie").value.trim(),
+    expDate:$("expDate").value,
+    tglTerbit:$("tglTerbit").value,
+    expNie:$("expNie").value,
+    vendorCode:original.vendorCode||"",
+    vendorName:original.vendorName||""
+  };
+  try{
+    // Satu request menyimpan master NIE sekaligus snapshot riwayat.
+    const result=await api("save_scan",payload);
+    const updated={...payload,row:result.row||selected.nieData?.row||0,stockQty:selected.stock};
+    selected.nieData=updated;
+    const ix=nieRows.findIndex(x=>String(x.code).trim()===selected.code);
+    if(ix>=0)nieRows[ix]={...nieRows[ix],...updated};
+    else nieRows.push(updated);
+    renderMaster();
+
+    // Jangan tarik ulang seluruh riwayat (bisa ribuan baris) setelah setiap simpan.
+    if(result.scan){
+      scanLogRows.unshift(result.scan);
+      scanLogLoaded=true;
+      renderSession();
+    }
+    $("nieStatus").textContent=payload.nie?"Sudah Ada NIE":"Belum Ada NIE";
+    $("nieStatus").className="pill "+(payload.nie?"good":"warn");
+    msg("Data NIE dan hasil scan berhasil disimpan.","ok");
+    $("q").value="";
+    $("detail").hidden=true;
+    $("searchResults").hidden=true;
+    $("searchResults").replaceChildren();
+    selected=null;
+    original=null;
+    $("q").focus();
+  }catch(e){
+    msg(e.message,"err");
+  }finally{
+    $("save").disabled=false;
+  }
+}
 function scanDateOf(x){let s=String(x.scanAt||"");return /^\\d{4}-\\d{2}-\\d{2}/.test(s)?s.slice(0,10):""}
 function currentScanRows(){let from=$("scanDateFrom").value,to=$("scanDateTo").value;return scanLogRows.filter(x=>{let d=scanDateOf(x);return (!from||d>=from)&&(!to||d<=to)})}
 async function loadScanLog(){$("sessionTable").innerHTML='<div class="empty">Memuat riwayat dari spreadsheet...</div>';$("scanFilterInfo").textContent="Mengambil data NIE_SCAN_LOG...";try{let j=await api("scanlog_list",{});if(!Array.isArray(j.results))throw Error("Respons riwayat tidak valid.");scanLogRows=j.results;scanLogLoaded=true;renderSession()}catch(e){$("sessionTable").innerHTML='<div class="empty">'+esc(e.message)+'</div>';$("scanFilterInfo").textContent="Gagal membaca riwayat spreadsheet.";throw e}}
 function renderSession(){let rows=currentScanRows();$("sessionCount").textContent=scanLogRows.length;let from=$("scanDateFrom").value,to=$("scanDateTo").value;let range=from||to?(" Rentang: "+(from||"awal")+" s.d. "+(to||"terakhir")):" Semua tanggal";$("scanFilterInfo").textContent=rows.length+" data ditampilkan dari "+scanLogRows.length+" catatan."+range;let box=$("sessionTable");if(!rows.length){box.innerHTML='<div class="empty">Tidak ada data scan pada rentang tanggal ini.</div>';return}box.innerHTML='<table><thead><tr><th>BARCODE</th><th>PROD NAME</th><th>STOCK QTY</th><th>NIE</th><th>EXP DATE</th><th>TGL TERBIT NIE</th><th>EXPI NIE</th><th>CD VENDOR</th><th>VENDOR NAME</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.barcode||"-")+'</td><td>'+esc(x.name||"-")+'</td><td>'+esc(x.stock||"0")+'</td><td>'+esc(x.nie||"-")+'</td><td>'+esc(x.expDate||"-")+'</td><td>'+esc(x.tglTerbit||"-")+'</td><td>'+esc(x.expNie||"-")+'</td><td>'+esc(x.vendorCode||"-")+'</td><td>'+esc(x.vendorName||"-")+'</td></tr>').join("")+'</tbody></table>'}
-function exportSession(){let rows=currentScanRows();if(!rows.length){alert("Tidak ada data untuk diekspor.");return}let headers=["Barcode","Prod Name","Stock Qty","NIE","Exp Date","Tgl Terbit NIE","Expi NIE","Cd Vendor","Vendor Name"];let escX=v=>String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");let table='<table border="1"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+rows.map(x=>'<tr>'+[x.barcode,x.name,x.stock,x.nie,x.expDate,x.tglTerbit,x.expNie,x.vendorCode,x.vendorName].map(v=>'<td>'+escX(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table>';let html='<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>'+table+'</body></html>';let blob=new Blob(["\\uFEFF",html],{type:"application/vnd.ms-excel;charset=utf-8"});let a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download="Hasil_Scan_NIE_"+(($("scanDateFrom").value||"Awal")+"_"+($("scanDateTo").value||"Akhir"))+".xls";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function exportSession(){
+  const rows=currentScanRows();
+  if(!rows.length){alert("Tidak ada data untuk diekspor.");return;}
+  const headers=["Barcode","Prod Name","Stock Qty","NIE","Exp Date","Tgl Terbit NIE","Expi NIE","Cd Vendor","Vendor Name"];
+  const values=rows.map(x=>[x.barcode,x.name,x.stock,x.nie,x.expDate,x.tglTerbit,x.expNie,x.vendorCode,x.vendorName]);
+  const xmlEsc=v=>String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+  // SpreadsheetML menetapkan semua sel sebagai String; barcode dan NIE tidak akan
+  // dikonversi Excel menjadi angka ilmiah atau kehilangan nol di depan.
+  const rowXml=(cells)=>"<Row>"+cells.map(v=>'<Cell><Data ss:Type="String">'+xmlEsc(v)+'</Data></Cell>').join("")+"</Row>";
+  const table=[rowXml(headers),...values.map(rowXml)].join("");
+  const xml='<?xml version="1.0" encoding="UTF-8"?>'+
+    '<?mso-application progid="Excel.Sheet"?>'+
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" '+
+    'xmlns:o="urn:schemas-microsoft-com:office:office" '+
+    'xmlns:x="urn:schemas-microsoft-com:office:excel" '+
+    'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+
+    '<Worksheet ss:Name="Hasil Scan NIE"><Table>'+table+'</Table></Worksheet></Workbook>';
+  const blob=new Blob(["\\uFEFF",xml],{type:"application/vnd.ms-excel;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;
+  a.download="Hasil_Scan_NIE_"+(($("scanDateFrom").value||"Awal")+"_"+($("scanDateTo").value||"Akhir"))+".xls";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
 function renderMaster(){let cats=[...new Set(catalog.map(p=>p.category).filter(Boolean))].sort();let sel=$("categoryFilter"),old=sel.value;sel.innerHTML='<option value="">Semua Category</option>'+cats.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join("");sel.value=old;let q=$("masterSearch").value.toLowerCase(),cat=sel.value,st=$("nieFilter").value;let list=catalog.filter(p=>(!q||(p.name+" "+p.code+" "+p.barcodes.join(" ")).toLowerCase().includes(q))&&(!cat||p.category===cat)&&(!st||statusNie(p)===st)).slice(0,500);$("masterTable").innerHTML='<table><thead><tr><th>PRODCODE</th><th>NAMA ARTIKEL</th><th>BARCODE</th><th>CATEGORY</th><th>STOCK INVENTORY</th><th>STATUS NIE</th><th></th></tr></thead><tbody>'+list.map(p=>'<tr><td>'+esc(p.code)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.barcodes.join(" / "))+'</td><td>'+esc(p.category||"-")+'</td><td>'+esc(p.stock||"0")+'</td><td>'+ (statusNie(p)==="ada"?"Sudah Ada":statusNie(p)==="expired"?"Kedaluwarsa":"Belum Ada")+'</td><td><button data-code="'+esc(p.code)+'">Buka</button></td></tr>').join("")+'</tbody></table><p class="hint">Menampilkan '+list.length+' artikel teratas dari hasil filter.</p>';$("masterTable").querySelectorAll("button[data-code]").forEach(b=>b.onclick=()=>{let p=catalog.find(x=>x.code===b.dataset.code);switchTab("update");show(p);$("q").value=p.code})}
 function switchTab(t){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));document.querySelectorAll(".tab-panel").forEach(p=>p.classList.toggle("active",p.id==="panel-"+t))}
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{switchTab(b.dataset.tab);if(b.dataset.tab==="session"&&!scanLogLoaded)loadScanLog().catch(e=>console.error(e))});$("find").onclick=find;$("q").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();find()}};$("clear").onclick=()=>{$("q").value="";$("detail").hidden=true;$("searchResults").hidden=true;selected=null;msg("");$("q").focus()};$("cancel").onclick=()=>{selected=null;original=null;$("detail").hidden=true;$("searchResults").hidden=true;$("searchResults").replaceChildren();$("q").value="";["nie","expDate","tglTerbit","expNie","vendorCode","vendorName"].forEach(k=>$(k).value="");msg("Pilihan artikel dibatalkan.");$("q").focus()};$("save").onclick=save;$("export").onclick=exportSession;$("sessionRefresh").onclick=()=>loadScanLog().catch(e=>console.error(e));$("scanDateFrom").onchange=renderSession;$("scanDateTo").onchange=renderSession;$("allDates").onclick=()=>{$("scanDateFrom").value="";$("scanDateTo").value="";renderSession()};let nieQrScanner=null;async function startNieCamera(){if(!window.Html5Qrcode){msg("Library kamera belum termuat. Periksa koneksi internet lalu coba lagi.","err");return}if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg("Browser tidak mendukung kamera atau akses kamera tidak tersedia.","err");return}$("cameraPanel").hidden=false;$("cameraToggle").disabled=true;try{nieQrScanner=new Html5Qrcode("nieReader");await nieQrScanner.start({facingMode:"environment"},{fps:10,qrbox:{width:260,height:160},formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.ITF]},async(decoded)=>{$("q").value=decoded;await stopNieCamera();await find()},()=>{});msg("Kamera aktif. Arahkan barcode ke dalam kotak.","ok")}catch(e){$("cameraPanel").hidden=true;msg("Kamera gagal dibuka: "+(e.message||e),"err");if(nieQrScanner){try{await nieQrScanner.clear()}catch(_){}nieQrScanner=null}}finally{$("cameraToggle").disabled=false}}async function stopNieCamera(){if(nieQrScanner){try{if(nieQrScanner.isScanning)await nieQrScanner.stop();await nieQrScanner.clear()}catch(e){console.warn("Stop kamera NIE:",e)}nieQrScanner=null}$("cameraPanel").hidden=true}$("cameraToggle").onclick=startNieCamera;$("cameraStop").onclick=stopNieCamera;window.addEventListener("pagehide",()=>{if(nieQrScanner&&nieQrScanner.isScanning)nieQrScanner.stop().catch(()=>{})});$("refresh").onclick=async()=>{try{$("refresh").disabled=true;await loadAll(true)}catch(e){$("status").textContent=e.message}finally{$("refresh").disabled=false}};["masterSearch","categoryFilter","nieFilter"].forEach(id=>$(id).addEventListener(id==="masterSearch"?"input":"change",renderMaster));
