@@ -6327,7 +6327,8 @@ function submitNotFoundItem(){
   });
 }
 $("namaBarang").addEventListener("keydown",function(e){if(e.key==="Enter")handleScanOrSearch()});
-function cariNama(){var v=$("namaBarang").value.toLowerCase().trim();if(!v)return;kirimAktivitas("search_nama",v);var kw=v.split(/\s+/).filter(function(k){return k.length>0});showLoadingInv("Mencari...");Promise.all([getBarang(),loadPriceMap()]).then(function(r){var d=r[0];var ls=[];for(var i=1;i<d.length;i++){if(kw.every(function(k){return d[i][2].toLowerCase().includes(k)}))ls.push(d[i])}if(!ls.length)$("hasil").innerHTML='<div class="bg-red-500/10 border border-red-500/30 p-4 text-center rounded-xl text-red-400 text-sm font-medium">Tidak ditemukan</div>';else if(ls.length===1){simpanState();tampilkan(ls[0])}else tampilkanMultiple(ls)}).catch(function(e){console.error("Inventory:",e);showInventoryConnectionError()})}
+function groupInventoryByProdCode(rows){var groups=new Map();for(var i=1;i<rows.length;i++){var row=rows[i],code=String(row[0]||"").trim();if(!code)code="__ROW__"+i;var item=groups.get(code);if(!item){item=row.slice();item._barcodes=[];groups.set(code,item)}var barcode=String(row[1]||"").trim();if(barcode&&item._barcodes.indexOf(barcode)===-1)item._barcodes.push(barcode)}return Array.from(groups.values())}
+ function cariNama(){var v=$("namaBarang").value.toLowerCase().trim();if(!v)return;kirimAktivitas("search_nama",v);var kw=v.split(/\s+/).filter(function(k){return k.length>0});showLoadingInv("Mencari...");Promise.all([getBarang(),loadPriceMap()]).then(function(r){var catalog=groupInventoryByProdCode(r[0]),ls=[];for(var i=0;i<catalog.length;i++){var name=String(catalog[i][2]||"").toLowerCase();if(kw.every(function(k){return name.includes(k)}))ls.push(catalog[i])}if(!ls.length)$("hasil").innerHTML='<div class="bg-red-500/10 border border-red-500/30 p-4 text-center rounded-xl text-red-400 text-sm font-medium">Tidak ditemukan</div>';else if(ls.length===1){simpanState();tampilkan(ls[0])}else tampilkanMultiple(ls)}).catch(function(e){console.error("Inventory:",e);showInventoryConnectionError()})}
 
 function adjustSubmitQty(delta){
   var el=document.getElementById("submitQty");
@@ -6372,7 +6373,7 @@ function tampilkan(item){
       +'<div class="flex items-start justify-between gap-2">'
         +'<div class="min-w-0 flex-1">'
           +'<h2 class="text-lg sm:text-2xl font-extrabold text-white leading-snug">'+safeText(item[2])+'</h2>'
-          +'<p class="text-xs sm:text-sm text-slate-400 font-mono mt-2">▥ Barcode: '+safeText(item[1])+'</p>'
+          +'<p class="text-xs sm:text-sm text-slate-400 font-mono mt-2">▥ Barcode: '+safeText(item._barcodes&&item._barcodes.length?item._barcodes.join(" / "):item[1])+'</p>'
         +'</div>'
       +'</div>'
     +'</div>'
