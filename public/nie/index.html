@@ -1,36 +1,21 @@
-<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0c0f1a">
-  <title>Application - NIE | DSH</title>
-  <style>
-    *{box-sizing:border-box}
-    html,body{margin:0;min-height:100%;font-family:Arial,Helvetica,sans-serif;background:#0c0f1a;color:#e2e8f0}
-    body{padding:clamp(18px,3vw,32px)}
-    .wrap{max-width:1200px;margin:0 auto}
-    .eyebrow{font-size:10px;font-weight:800;letter-spacing:2px;color:#818cf8;text-transform:uppercase}
-    h1{font-size:clamp(22px,3vw,30px);margin:9px 0 7px}
-    .sub{font-size:13px;color:#94a3b8;line-height:1.6;margin:0}
-    .panel{margin-top:24px;padding:clamp(20px,3vw,30px);border:1px solid #29334a;border-radius:16px;background:linear-gradient(145deg,#151929,#101626);min-height:260px;display:flex;align-items:center;justify-content:center;text-align:center}
-    .mark{width:54px;height:54px;border-radius:16px;margin:0 auto 14px;display:grid;place-items:center;background:#6366f122;border:1px solid #6366f155;color:#a5b4fc;font-size:24px;font-weight:800}
-    .empty h2{font-size:17px;margin:0 0 8px}
-    .empty p{font-size:12px;color:#94a3b8;line-height:1.6;margin:0;max-width:420px}
-  </style>
-</head>
-<body>
-  <main class="wrap">
-    <div class="eyebrow">DSH / Application</div>
-    <h1>NIE</h1>
-    <p class="sub">Modul NIE pada DSH Application.</p>
-    <section class="panel" aria-label="Area modul NIE">
-      <div class="empty">
-        <div class="mark">N</div>
-        <h2>Area NIE siap dikembangkan</h2>
-        <p>Halaman ini berdiri pada file terpisah agar pengembangan dan pemantauan modul NIE tidak mengganggu fungsi utama PDA Mini.</p>
-      </div>
-    </section>
-  </main>
-</body>
-</html>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220"><title>NIE Management | DSH</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e8eef8;font:14px Arial,sans-serif}.wrap{max-width:1400px;margin:auto;padding:24px}.top,.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.eyebrow{font-size:10px;letter-spacing:2px;color:#a5b4fc;font-weight:bold}h1{font-size:28px;margin:8px 0}.sub,.hint{color:#91a2ba;font-size:12px}.card{background:#121d30;border:1px solid #26364f;border-radius:16px;padding:18px;margin-top:18px}.search{display:grid;grid-template-columns:1fr auto auto;gap:10px}.field label{display:block;color:#a9b8cc;font-size:11px;font-weight:bold;margin-bottom:6px}input{width:100%;min-width:0;background:#0b1424;border:1px solid #31425e;border-radius:10px;color:white;padding:12px;font:inherit}input:focus{outline:2px solid #7c83ff}button{background:#686df0;color:white;border:0;border-radius:10px;padding:11px 16px;font-weight:bold;cursor:pointer}button.alt{background:#263650}button:disabled{opacity:.5}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}.tile{background:#0b1424;border:1px solid #26364f;border-radius:11px;padding:12px;overflow-wrap:anywhere}.tile small{display:block;color:#91a2ba;margin-bottom:6px}.edit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}#msg{margin-top:12px;color:#91a2ba;font-size:12px}#msg.err{color:#fb7185}#msg.ok{color:#34d399}.status{font-size:11px;color:#91a2ba}.note{color:#b8c7dc;background:#17243a;padding:12px;border-radius:10px;margin-top:16px;font-size:12px}@media(max-width:760px){.wrap{padding:14px}.grid,.edit{grid-template-columns:repeat(2,minmax(0,1fr))}.search{grid-template-columns:1fr 1fr}.search .field{grid-column:1/-1}}@media(max-width:420px){.card{padding:13px}.search button{padding:10px 8px;font-size:12px}}
+</style></head><body><main class="wrap">
+<header class="top"><div><div class="eyebrow">DSH / APPLICATION</div><h1>NIE Management</h1><p class="sub">Cari produk, periksa stok, dan kelola masa berlaku NIE.</p></div><div class="status" id="status">API belum dikonfigurasi</div></header>
+<section class="card"><div class="search"><div class="field"><label>BARCODE / KODE PRODUK / NAMA PRODUK</label><input id="q" autocomplete="off" placeholder="Scan barcode atau ketik kode/nama produk"></div><button id="find">Cari Produk</button><button class="alt" id="clear">Bersihkan</button></div><p class="hint">Scanner barcode USB/Bluetooth dapat langsung mengisi kolom pencarian. Tekan Enter untuk mencari.</p></section>
+<section class="card" id="detail" hidden><div class="head"><div><div class="eyebrow">DATA PRODUK</div><h2 id="name" style="margin:5px 0">-</h2><div class="sub" id="code">Kode: -</div></div><span class="status">Informasi produk</span></div>
+<div class="grid"><div class="tile"><small>BARCODE</small><b id="barcode">-</b></div><div class="tile"><small>STOCK QTY</small><b id="stock">-</b></div><div class="tile"><small>CD VENDOR</small><b id="vendorCode">-</b></div><div class="tile"><small>NAMA VENDOR</small><b id="vendorName">-</b></div></div>
+<div class="eyebrow" style="margin-top:22px">PENGATURAN NIE</div><div class="edit"><div class="field"><label>NIE</label><input id="nie" placeholder="Nomor NIE"></div><div class="field"><label>EXP DATE</label><input id="expDate" type="date"></div><div class="field"><label>TGL TERBIT NIE</label><input id="tglTerbit" type="date"></div><div class="field"><label>EXP NIE</label><input id="expNie" type="date"></div></div>
+<div class="actions"><button class="alt" id="reset">Batalkan</button><button id="save">Simpan NIE</button></div><div id="msg" aria-live="polite"></div></section>
+<div class="note">Kolom A-D dan I-J hanya ditampilkan. Modul hanya mengubah kolom E-H pada tab NIE.</div></main>
+<script>
+const API_URL=""; // Tempel URL Web App Apps Script setelah deployment.
+const $=id=>document.getElementById(id);let product=null,original=null;
+function say(t,c=""){$("msg").textContent=t;$("msg").className=c}
+function dateVal(v){if(!v)return "";let s=String(v);if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;let d=new Date(v);return isNaN(d)? "":d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+async function api(action,params){if(!API_URL)throw Error("URL API belum dipasang. Google Apps Script perlu di-deploy terlebih dahulu.");let u=new URL(API_URL);u.searchParams.set("action",action);Object.entries(params).forEach(([k,v])=>u.searchParams.set(k,v));let r=await fetch(u,{cache:"no-store"});let j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Permintaan gagal");return j}
+function show(p){product=p;original={nie:p.nie||"",expDate:dateVal(p.expDate),tglTerbit:dateVal(p.tglTerbit),expNie:dateVal(p.expNie)};$("detail").hidden=false;$("name").textContent=p.name||"-";$("code").textContent="Kode: "+(p.code||"-");$("barcode").textContent=p.barcode||"-";$("stock").textContent=p.stockQty||"0";$("vendorCode").textContent=p.vendorCode||"-";$("vendorName").textContent=p.vendorName||"-";$("nie").value=original.nie;$("expDate").value=original.expDate;$("tglTerbit").value=original.tglTerbit;$("expNie").value=original.expNie;say("")}
+async function find(){let q=$("q").value.trim();if(!q)return;$("find").disabled=true;say("Mencari produk...");try{let r=await api("search",{q});if(!r.product){$("detail").hidden=true;say("Produk tidak ditemukan.","err")}else{show(r.product);$("status").textContent="Terhubung ke spreadsheet"}}catch(e){say(e.message,"err");$("status").textContent="API belum aktif"}finally{$("find").disabled=false}}
+async function save(){if(!product)return;$("save").disabled=true;say("Menyimpan...");let p={code:product.code,barcode:product.barcode,nie:$("nie").value.trim(),expDate:$("expDate").value,tglTerbit:$("tglTerbit").value,expNie:$("expNie").value};try{await api("save",p);original={nie:p.nie,expDate:p.expDate,tglTerbit:p.tglTerbit,expNie:p.expNie};say("Data NIE berhasil disimpan.","ok")}catch(e){say(e.message,"err")}finally{$("save").disabled=false}}
+$("find").onclick=find;$("q").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();find()}};$("save").onclick=save;$("clear").onclick=()=>{$("q").value="";$("detail").hidden=true;product=null;say("")};$("reset").onclick=()=>{if(!original)return;$("nie").value=original.nie;$("expDate").value=original.expDate;$("tglTerbit").value=original.tglTerbit;$("expNie").value=original.expNie;say("Perubahan dibatalkan.")};
+</script></body></html>
