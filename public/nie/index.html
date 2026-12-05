@@ -120,7 +120,7 @@ function exportSession(){
     'xmlns:x="urn:schemas-microsoft-com:office:excel" '+
     'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+
     '<Worksheet ss:Name="Hasil Scan NIE"><Table>'+table+'</Table></Worksheet></Workbook>';
-  const blob=new Blob(["\\uFEFF",xml],{type:"application/vnd.ms-excel;charset=utf-8"});
+  const blob=new Blob(["\uFEFF",xml],{type:"application/vnd.ms-excel;charset=utf-8"});
   const url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;
   a.download="Hasil_Scan_NIE_"+(($("scanDateFrom").value||"Awal")+"_"+($("scanDateTo").value||"Akhir"))+".xls";
