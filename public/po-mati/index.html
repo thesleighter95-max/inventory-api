@@ -6,7 +6,7 @@
 </style></head><body><main class="wrap">
 <section class="card"><div class="title">PO Mati Article Checker</div><div class="muted">Periksa artikel terhadap master ARTICLE BLOCK berdasarkan kombinasi STR_CD + PROD_CD. Artikel yang tidak ditemukan tetap masuk ke hasil.</div></section>
 <section class="card"><b>1. Master ARTICLE BLOCK</b><p class="muted">Master dibaca langsung dari Google Spreadsheet tab ARTICLE BLOCK. Data disimpan sementara di browser agar pemeriksaan berikutnya lebih cepat.</p><div class="row"><button id="refreshMaster" class="btn alt">Refresh Master dari Spreadsheet</button><span id="masterStatus" class="msg">Menghubungkan ke Spreadsheet...</span></div></section>
-<section class="card"><b>2. Upload Artikel</b><p class="muted">Upload file raw artikel. Pastikan tersedia kolom PROD CD dan jumlah pesanan (Ord Qty). STR CD default 06037 dan STR NM MATARAM, bisa diubah.</p><div class="grid" style="margin:12px 0"><div class="field"><label>STR CD</label><input id="storeCode" value="06037"></div><div class="field"><label>STR NM</label><input id="storeName" value="MATARAM"></div></div><div class="row" style="margin:12px 0"><label style="font-size:12px;font-weight:700">File artikel yang akan diperiksa / ditambahkan: <input id="rawFile" type="file" accept=".xlsx,.xls,.csv"></label><button id="runCheck" class="btn" disabled>Periksa Artikel</button><button id="export" class="btn alt" disabled>Download Excel Request</button></div><div id="runStatus" class="msg"></div></section>
+<section class="card"><b>2. Upload Artikel</b><p class="muted">Upload file raw artikel. Pastikan tersedia kolom PROD CD dan jumlah pesanan (Ord Qty). STR CD default 06037 dan STR NM MATARAM, bisa diubah.</p><div class="grid" style="margin:12px 0"><div class="field"><label>STR CD</label><input id="storeCode" value="06037"></div><div class="field"><label>STR NM</label><input id="storeName" value="MATARAM"></div></div><div class="row" style="margin:12px 0"><label style="font-size:12px;font-weight:700">File artikel yang akan diperiksa / ditambahkan: <input id="rawFile" type="file" accept=".xlsx,.xls,.csv" multiple></label><button id="runCheck" class="btn" disabled>Periksa Artikel</button><button id="export" class="btn alt" disabled>Download Excel Request</button></div><div id="runStatus" class="msg"></div></section>
 <section class="card"><b>3. Ringkasan Hasil</b><div class="stats" style="margin-top:12px"><div class="stat"><small>Total Artikel</small><b id="total">0</b></div><div class="stat"><small>FOUND</small><b id="found">0</b></div><div class="stat"><small>NOT FOUND</small><b id="notFound">0</b></div><div class="stat"><small>PO Mati / Block</small><b id="blocked">0</b></div></div></section>
 <section class="card"><div class="row" style="justify-content:space-between"><b>Detail Pemeriksaan</b><span id="resultNote" class="muted">Belum ada pemeriksaan.</span></div><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>STR CD</th><th>PROD CD</th><th>PROD NM</th><th>DIV</th><th>CAT1</th><th>CAT NM</th><th>REASON</th><th>PROD STATUS</th><th>ORD QTY</th><th>CHECK</th></tr></thead><tbody id="results"><tr><td colspan="10" style="text-align:center;color:#64748b;padding:28px">Upload master dan raw article, lalu jalankan pemeriksaan.</td></tr></tbody></table></div></section>
 </main>
@@ -26,23 +26,27 @@ async function loadMaster(){const tx=db.transaction('data','readonly'),req=tx.ob
 async function refreshMasterFromSheet(){const btn=$('refreshMaster');try{btn.disabled=true;$('masterStatus').textContent='Mengambil ARTICLE BLOCK dari Spreadsheet...';const response=await fetch(MASTER_CSV_URL,{cache:'no-store'});if(!response.ok)throw Error('Spreadsheet merespons HTTP '+response.status);const csv=await response.text();if(!csv||csv.trim().length<10||!csv.includes('STR_CD'))throw Error('CSV tidak terbaca. Pastikan Spreadsheet dapat dilihat oleh siapa saja yang memiliki link dan nama tab tepat ARTICLE BLOCK.');const wb=XLSX.read(csv,{type:'string'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false});await saveMaster(rows);$('masterStatus').textContent='Terhubung ke Spreadsheet · '+master.length.toLocaleString('id-ID')+' baris · diperbarui '+new Date().toLocaleTimeString('id-ID');}catch(e){$('masterStatus').textContent='Gagal mengambil master: '+e.message;}finally{btn.disabled=false;}}
 $('refreshMaster').addEventListener('click',refreshMasterFromSheet);
 $('runCheck').addEventListener('click',async()=>{try{
-const f=$('rawFile').files[0];
-if(!f)throw Error('Pilih file artikel yang akan diperiksa.');
+const files=Array.from($('rawFile').files||[]);
+if(!files.length)throw Error('Pilih satu atau lebih file artikel.');
 if(!master.length)throw Error('Master ARTICLE BLOCK belum dimuat.');
-const rows=await readRows(f);if(!rows.length)throw Error('File artikel kosong.');
-let headerRow=-1,h={};for(let i=0;i<Math.min(rows.length,30);i++){const hm=headerMap(rows[i]);if(idx(hm,aliases.prod)>=0){headerRow=i;h=hm;break;}}
-if(headerRow<0)throw Error('Header PROD CD tidak ditemukan pada file artikel.');
-const ix={store:idx(h,aliases.store),storeName:idx(h,['STR NM','STR_NM','STORE NAME']),prod:idx(h,aliases.prod),name:idx(h,aliases.prodname),qty:idx(h,aliases.qty),type:idx(h,aliases.type),exception:idx(h,aliases.exception)};
 const lookup=new Map();master.forEach(m=>lookup.set(m.store+'|'+m.prod,m));
-const added=rows.slice(headerRow+1).filter(r=>r.some(v=>String(v).trim()!=='')&&String(r[ix.prod]??'').trim()!==''&&!/^(TOT|TOTAL|GRAND TOTAL)$/i.test(String(r[ix.prod]).trim())).map(r=>{
+let added=[];
+for(const f of files){
+const rows=await readRows(f);if(!rows.length)continue;
+let headerRow=-1,h={};for(let i=0;i<Math.min(rows.length,30);i++){const hm=headerMap(rows[i]);if(idx(hm,aliases.prod)>=0){headerRow=i;h=hm;break;}}
+if(headerRow<0)throw Error('Header PROD CD tidak ditemukan pada file: '+f.name);
+const ix={store:idx(h,aliases.store),storeName:idx(h,['STR NM','STR_NM','STORE NAME']),prod:idx(h,aliases.prod),name:idx(h,aliases.prodname),qty:idx(h,aliases.qty),type:idx(h,aliases.type),exception:idx(h,aliases.exception)};
+const fileRows=rows.slice(headerRow+1).filter(r=>r.some(v=>String(v).trim()!=='')&&String(r[ix.prod]??'').trim()!==''&&!/^(TOT|TOTAL|GRAND TOTAL)$/i.test(String(r[ix.prod]).trim())).map(r=>{
 const sc=ix.store>=0&&String(r[ix.store]||'').trim()?String(r[ix.store]).trim():$('storeCode').value.trim();
 const sn=ix.storeName>=0&&String(r[ix.storeName]||'').trim()?String(r[ix.storeName]).trim():$('storeName').value.trim();
 const code=String(r[ix.prod]||'').trim(),m=lookup.get(normStore(sc)+'|'+norm(code));
-return {storeCode:sc,storeName:sn,prod:code,name:m&&m.prodname?m.prodname:(ix.name<0?'':r[ix.name]||''),div:m?m.div:'',cat:m?m.cat:'',catnm:m?m.catnm:'',type:ix.type<0?'':r[ix.type]||'',reason:m?String(m.reason||''):'',status:m?String(m.status||''):'',lock:m&&String(m.reason||'').trim().toUpperCase()==='ORDERING: MEMO_PEMBATASAN_PO'?'ORDERING':'',qty:ix.qty<0?'':r[ix.qty]||'',exception:ix.exception<0?'None':r[ix.exception]||'None',check:m?'FOUND':'NOT FOUND'};
+return {storeCode:sc,storeName:sn,prod:code,name:m&&m.prodname?m.prodname:(ix.name<0?'':r[ix.name]||''),div:m?m.div:'',cat:m?m.cat:'',catnm:m?m.catnm:'',type:ix.type<0?'':r[ix.type]||'',reason:m?String(m.reason||''):'',status:m?String(m.status||''):'',lock:m&&String(m.reason||'').trim().toUpperCase()==='ORDERING: MEMO_PEMBATASAN_PO'?'ORDERING':'',qty:ix.qty<0?'':r[ix.qty]||'',exception:ix.exception<0?'None':r[ix.exception]||'None',check:m?'FOUND':'NOT FOUND',sourceFile:f.name};
 });
-if(!added.length)throw Error('Tidak ada baris artikel yang memiliki PROD CD valid.');
+added=added.concat(fileRows);
+}
+if(!added.length)throw Error('Tidak ditemukan baris artikel dengan PROD CD valid pada file yang dipilih.');
 results=results.concat(added);
-render();$('export').disabled=false;$('runStatus').textContent='Ditambahkan '+added.length+' artikel. Total hasil: '+results.length+' artikel.';
+render();$('export').disabled=false;$('runStatus').textContent='Selesai memeriksa '+files.length+' file · ditambahkan '+added.length+' artikel · total hasil '+results.length+' artikel.';
 }catch(e){$('runStatus').textContent='Gagal: '+e.message}});
 function render(){const found=results.filter(x=>x.check==='FOUND').length,missing=results.length-found,blocked=results.filter(x=>x.check==='FOUND'&&String(x.reason||'').trim()!=='').length;$('total').textContent=results.length.toLocaleString('id-ID');$('found').textContent=found.toLocaleString('id-ID');$('notFound').textContent=missing.toLocaleString('id-ID');$('blocked').textContent=blocked.toLocaleString('id-ID');$('resultNote').textContent='FOUND '+found+' • NOT FOUND '+missing+' • ditemukan dengan REASON terisi';$('results').innerHTML=results.map(x=>'<tr><td>'+esc(x.storeCode)+'</td><td>'+esc(x.prod)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.div)+'</td><td>'+esc(x.cat)+'</td><td>'+esc(x.catnm)+'</td><td>'+esc(x.reason)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.qty)+'</td><td class="'+(x.check==='FOUND'?'found':'missing')+'">'+x.check+'</td></tr>').join('')||'<tr><td colspan="10">Tidak ada data.</td></tr>'}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
