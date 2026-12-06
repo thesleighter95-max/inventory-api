@@ -12,10 +12,11 @@
 </main>
 <script>
 (function(){
-const $=id=>document.getElementById(id);let master=[],results=[],db=null;\nconst MASTER_CSV_URL='https://docs.google.com/spreadsheets/d/e/2PACX-1vSKEuLoo9LQcOYptNhnuTOj1GS55WV0SjCkW4xuFqGfN-82AYIazTu0c02Riblru4GQovaMs11qYZ-7/pub?gid=0&single=true&output=csv';
+const $=id=>document.getElementById(id);let master=[],results=[],db=null;
+const MASTER_CSV_URL='https://docs.google.com/spreadsheets/d/e/2PACX-1vSKEuLoo9LQcOYptNhnuTOj1GS55WV0SjCkW4xuFqGfN-82AYIazTu0c02Riblru4GQovaMs11qYZ-7/pub?gid=0&single=true&output=csv';
 const aliases={store:['STR_CD','STR CD','STORE CODE'],prod:['PROD_CD','PROD CD','PRODUCT CODE','ARTICLE CODE','ARTIKEL'],reason:['REASON'],status:['PROD_STATUS','PROD STATUS','STATUS'],div:['BUMUN_NM','DIV','DIVISION'],cat:['L1_CD','CAT1','CAT 1'],catnm:['L1_NM','CAT NM','CATEGORY NAME'],prodname:['PROD_NM','PROD NM','PRODUCT NAME','ARTICLE NAME'],qty:['ORD QTY','ORD_QTY','REQUESTED PO QTY','QTY','ORDER QTY'],type:['TYPE'],exception:['EXCEPTION TYPE']};
 function norm(v){return String(v==null?'':v).trim().toUpperCase().replace(/\.0$/,'').replace(/[\s-]/g,'')}
-function normStore(v){const n=norm(v);return /^\\d+$/.test(n)?String(Number(n)):n}
+function normStore(v){const n=norm(v);return /^\d+$/.test(n)?String(Number(n)):n}
 function headerMap(row){let m={};row.forEach((v,i)=>{m[String(v||'').trim().toUpperCase().replace(/\s+/g,' ')]=i});return m}
 function idx(map,names){for(const n of names){const k=n.toUpperCase().replace(/\s+/g,' ');if(map[k]!==undefined)return map[k]}return -1}
 async function readRows(file){const buf=await file.arrayBuffer();let wb;if(file.name.toLowerCase().endsWith('.csv')){const txt=new TextDecoder().decode(buf);wb=XLSX.read(txt,{type:'string'});}else wb=XLSX.read(buf,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];return XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});}
