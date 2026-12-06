@@ -150,6 +150,40 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<script>
+/* DSH Android: route SheetJS Excel exports directly to native Downloads.
+   On ordinary web browsers, keep the original SheetJS download behavior. */
+(function () {
+  var originalWriteFile = XLSX.writeFile;
+  var originalWriteFileXLSX = XLSX.writeFileXLSX;
+  function nativeExcelDownload(workbook, filename, options) {
+    if (!window.DSHDownload || typeof window.DSHDownload.saveBase64File !== "function") return false;
+    try {
+      var base64 = XLSX.write(workbook, { bookType: "xlsx", type: "base64" });
+      window.DSHDownload.saveBase64File(
+        filename || "DSH_Report.xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        base64
+      );
+      return true;
+    } catch (error) {
+      console.error("[DSH Android Excel Export]", error);
+      alert("Export Excel gagal: " + (error && error.message ? error.message : error));
+      return true;
+    }
+  }
+  XLSX.writeFile = function (workbook, filename, options) {
+    if (nativeExcelDownload(workbook, filename, options)) return;
+    return originalWriteFile.apply(this, arguments);
+  };
+  if (typeof originalWriteFileXLSX === "function") {
+    XLSX.writeFileXLSX = function (workbook, filename, options) {
+      if (nativeExcelDownload(workbook, filename, options)) return;
+      return originalWriteFileXLSX.apply(this, arguments);
+    };
+  }
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
