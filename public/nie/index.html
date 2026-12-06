@@ -55,6 +55,7 @@ function withStartupTimeout(promise,ms,label){
 async function loadAll(force){
   const firstLoad=!catalog.length;
   let inventoryAvailable=inventory.length>1;
+  let inventoryFresh=false,nieFresh=false;
   let cacheUsed=false;
   $("refresh").disabled=true;
   $("loadingRetry").hidden=true;
@@ -80,12 +81,15 @@ async function loadAll(force){
 
     // Inventory dan NIE disegarkan independen. NIE tidak menahan tampilan.
     const inventoryTask=withStartupTimeout(fetchFreshInventory(),15000,"Inventory").then(()=>{
-      inventoryAvailable=true;mergeData();renderMaster();
+      inventoryAvailable=true;inventoryFresh=true;mergeData();renderMaster();
       if(firstLoad)$("initialLoading").hidden=true;
+      $("status").textContent=nieFresh?"Inventory dan NIE READY":"Inventory READY · NIE sedang disinkronkan...";
+      $("status").style.color=nieFresh?"#34d399":"#fbbf24";
       return true;
     });
     const nieTask=withStartupTimeout(fetchNieData(),15000,"NIE").then(()=>{
-      if(inventoryAvailable){mergeData();renderMaster();}
+      nieFresh=true;
+      if(inventoryAvailable){mergeData();renderMaster();$("status").textContent=inventoryFresh?"Inventory dan NIE READY":"NIE READY · Menunggu Inventory...";$("status").style.color=inventoryFresh?"#34d399":"#fbbf24";}
       return true;
     });
     const results=await Promise.allSettled([inventoryTask,nieTask]);
