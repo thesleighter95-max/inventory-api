@@ -20,7 +20,7 @@
 <script>
 const API_URL="https://script.google.com/macros/s/AKfycbyCGr0dFCKJd4Q6-uFYW5Do_AAWTqL85fofwyvVAXZCkGODBSCBt8cRZ_LVk7ZA3zv0/exec";
 const INVENTORY_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vQDjvI11W1lTv4vSQ-u1kjKVKjLyp0yozo0SgAfHc_3eQbV2oHmMxz-9ZVu0zBycgzTdn_rSRCPGRm1/pub?gid=0&single=true&output=csv";
-const NIE_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vR8izhq3Pav2EnzD7tAWBpkBcPpyzMQVkzNBHDc8Ci77xvJ1pL-NkPQLBGB8tnQ-zFlvgEFjNU3C/pub?output=csv";
+const NIE_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vQipR8izhq3Pav2EnzD7tAWBpkBcPpyzMQVkzNBHDc8Ci77xvJ1pL-NkPQLBGB8tnQ-zFlvgEFjNU3C/pub?gid=1180723773&single=true&output=csv";
 const $=id=>document.getElementById(id);let inventory=[],nieRows=[],catalog=[],selected=null,original=null,sessionItems=[],scanLogRows=[],scanLogLoaded=false;
 let saveToastTimer=null;function toast(t,c){let el=$("saveToast");el.textContent=t||"";el.className=c||"";el.hidden=!t;if(saveToastTimer)clearTimeout(saveToastTimer);if(c!=="pending"&&t)saveToastTimer=setTimeout(()=>{el.hidden=true},4500)}function msg(t,c){$("msg").textContent=t||"";$("msg").className=c||""}
 function dateVal(v){if(!v)return"";let s=String(v);if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;let d=new Date(v);return isNaN(d)?"":d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
