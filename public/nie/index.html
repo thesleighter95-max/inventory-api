@@ -219,12 +219,12 @@ function save(){
 }function scanDateOf(x){let s=String(x.scanAt||"");return /^\\d{4}-\\d{2}-\\d{2}/.test(s)?s.slice(0,10):""}
 function currentScanRows(){let from=$("scanDateFrom").value,to=$("scanDateTo").value;return scanLogRows.filter(x=>{let d=scanDateOf(x);return (!from||d>=from)&&(!to||d<=to)})}
 async function loadScanLog(){$("sessionTable").innerHTML='<div class="empty">Memuat riwayat dari spreadsheet...</div>';$("scanFilterInfo").textContent="Mengambil data NIE_SCAN_LOG...";try{let j=await api("scanlog_list",{});if(!Array.isArray(j.results))throw Error("Respons riwayat tidak valid.");scanLogRows=j.results;scanLogLoaded=true;renderSession()}catch(e){$("sessionTable").innerHTML='<div class="empty">'+esc(e.message)+'</div>';$("scanFilterInfo").textContent="Gagal membaca riwayat spreadsheet.";throw e}}
-function renderSession(){let rows=currentScanRows();$("sessionCount").textContent=scanLogRows.length;let from=$("scanDateFrom").value,to=$("scanDateTo").value;let range=from||to?(" Rentang: "+(from||"awal")+" s.d. "+(to||"terakhir")):" Semua tanggal";$("scanFilterInfo").textContent=rows.length+" data ditampilkan dari "+scanLogRows.length+" catatan."+range;let box=$("sessionTable");if(!rows.length){box.innerHTML='<div class="empty">Tidak ada data scan pada rentang tanggal ini.</div>';return}box.innerHTML='<table><thead><tr><th>BARCODE</th><th>PROD NAME</th><th>STOCK QTY</th><th>NIE</th><th>EXP DATE</th><th>TGL TERBIT NIE</th><th>EXPI NIE</th><th>CD VENDOR</th><th>VENDOR NAME</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.barcode||"-")+'</td><td>'+esc(x.name||"-")+'</td><td>'+esc(x.stock||"0")+'</td><td>'+esc(x.nie||"-")+'</td><td>'+esc(x.expDate||"-")+'</td><td>'+esc(x.tglTerbit||"-")+'</td><td>'+esc(x.expNie||"-")+'</td><td>'+esc(x.vendorCode||"-")+'</td><td>'+esc(x.vendorName||"-")+'</td></tr>').join("")+'</tbody></table>'}
+function renderSession(){let rows=currentScanRows();$("sessionCount").textContent=scanLogRows.length;let from=$("scanDateFrom").value,to=$("scanDateTo").value;let range=from||to?(" Rentang: "+(from||"awal")+" s.d. "+(to||"terakhir")):" Semua tanggal";$("scanFilterInfo").textContent=rows.length+" data ditampilkan dari "+scanLogRows.length+" catatan."+range;let box=$("sessionTable");if(!rows.length){box.innerHTML='<div class="empty">Tidak ada data scan pada rentang tanggal ini.</div>';return}box.innerHTML='<table><thead><tr><th>WAKTU SCAN</th><th>OPERATOR</th><th>BARCODE</th><th>PROD NAME</th><th>STOCK QTY</th><th>NIE</th><th>EXP DATE</th><th>TGL TERBIT NIE</th><th>EXPI NIE</th><th>CD VENDOR</th><th>VENDOR NAME</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.scanAt||"-")+'</td><td>'+esc(x.user||"-")+'</td><td>'+esc(x.barcode||"-")+'</td><td>'+esc(x.name||"-")+'</td><td>'+esc(x.stock||"0")+'</td><td>'+esc(x.nie||"-")+'</td><td>'+esc(x.expDate||"-")+'</td><td>'+esc(x.tglTerbit||"-")+'</td><td>'+esc(x.expNie||"-")+'</td><td>'+esc(x.vendorCode||"-")+'</td><td>'+esc(x.vendorName||"-")+'</td></tr>').join("")+'</tbody></table>'}
 function exportSession(){
   const rows=currentScanRows();
   if(!rows.length){alert("Tidak ada data untuk diekspor.");return;}
-  const headers=["Barcode","Prod Name","Stock Qty","NIE","Exp Date","Tgl Terbit NIE","Expi NIE","Cd Vendor","Vendor Name"];
-  const values=rows.map(x=>[x.barcode,x.name,x.stock,x.nie,x.expDate,x.tglTerbit,x.expNie,x.vendorCode,x.vendorName]);
+  const headers=["Waktu Scan","Operator","Barcode","Prod Name","Stock Qty","NIE","Exp Date","Tgl Terbit NIE","Expi NIE","Cd Vendor","Vendor Name"];
+  const values=rows.map(x=>[x.scanAt,x.user,x.barcode,x.name,x.stock,x.nie,x.expDate,x.tglTerbit,x.expNie,x.vendorCode,x.vendorName]);
   const xmlEsc=v=>String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
   const cell=(v,type="String")=>{
     if(v==null||String(v).trim()==="")return "<Cell/>";
@@ -243,7 +243,7 @@ function exportSession(){
     }
     return '<Cell><Data ss:Type="String">'+xmlEsc(v)+'</Data></Cell>';
   };
-  const types=["String","String","Number","String","DateTime","DateTime","DateTime","String","String"];
+  const types=["String","String","String","String","Number","String","DateTime","DateTime","DateTime","String","String"];
   const rowXml=(cells,isHeader)=>"<Row>"+cells.map((v,i)=>cell(v,isHeader?"String":types[i])).join("")+"</Row>";
   const table=[rowXml(headers,true),...values.map(r=>rowXml(r,false))].join("");
   const xml='<?xml version="1.0" encoding="UTF-8"?>'+
