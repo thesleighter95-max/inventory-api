@@ -89,7 +89,7 @@ async function loadAll(force){
     });
     const nieTask=withStartupTimeout(fetchNieData(),15000,"NIE").then(()=>{
       nieFresh=true;
-      if(inventoryAvailable){mergeData();renderMaster();$("status").textContent=inventoryFresh?"Inventory dan NIE READY":"NIE READY · Menunggu Inventory...";$("status").style.color=inventoryFresh?"#34d399":"#fbbf24";}
+      if(inventoryAvailable){mergeData();renderMaster();$("status").textContent=inventoryFresh?"Inventory dan NIE READY":"NIE READY · Inventory memakai cache";$("status").style.color=inventoryFresh?"#34d399":"#fbbf24";}
       return true;
     });
     const results=await Promise.allSettled([inventoryTask,nieTask]);
