@@ -135,7 +135,7 @@ async function loadAll(force){
       }else{
         const issues=[];
         if(invFailed)issues.push("Inventory memakai cache/data terakhir");
-        if(nieFailed)issues.push("NIE belum berhasil disinkronkan");
+        if(nieFailed){const nieError=results[1].reason&&results[1].reason.message||"Penyebab tidak diketahui";issues.push("NIE gagal: "+nieError);}
         $("status").textContent=(cacheUsed?"READY (CACHE) · ":"READY · ")+issues.join(" · ");
         $("status").style.color="#fbbf24";
       }
