@@ -113,6 +113,37 @@
 
 
 
+<!-- DSH Android file-download bridge: only intercepts Blob downloads inside the native APK. -->
+<script>
+(function () {
+  if (!window.DSHDownload || typeof window.DSHDownload.saveBase64File !== "function") return;
+  var blobs = new Map();
+  var originalCreate = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = function (blob) {
+    var url = originalCreate(blob);
+    if (blob instanceof Blob) blobs.set(url, blob);
+    return url;
+  };
+  document.addEventListener("click", function (event) {
+    var anchor = event.target && event.target.closest ? event.target.closest("a[download]") : null;
+    if (!anchor) return;
+    var href = anchor.href || "";
+    if (!href.startsWith("blob:")) return;
+    var blob = blobs.get(href);
+    if (!blob) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    var reader = new FileReader();
+    reader.onload = function () {
+      var dataUrl = String(reader.result || "");
+      window.DSHDownload.saveBase64File(anchor.download || "DSH_Report.xlsx", blob.type || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", dataUrl.slice(dataUrl.indexOf(",") + 1));
+    };
+    reader.onerror = function () { alert("Gagal membaca file Excel untuk diunduh."); };
+    reader.readAsDataURL(blob);
+  }, true);
+})();
+</script>
+
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/html5-qrcode"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
