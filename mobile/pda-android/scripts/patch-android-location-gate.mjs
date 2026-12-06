@@ -35,15 +35,6 @@ import android.content.pm.PackageManager;
 import android.location.LocationManager;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.content.ContentValues;
-import android.net.Uri;
-import android.os.Build;
-import android.os.Environment;
-import android.provider.MediaStore;
-import android.util.Base64;
-import android.webkit.JavascriptInterface;
-import android.widget.Toast;
-import java.io.OutputStream;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
@@ -63,7 +54,6 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getBridge().getWebView().addJavascriptInterface(new DshDownloadBridge(), "DSHDownload");
         gateStarted = true;
         gateBackCallback = new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
@@ -187,44 +177,6 @@ public class MainActivity extends BridgeActivity {
             })
             .setNegativeButton("Keluar", (dialog, which) -> finishAndRemoveTask())
             .show();
-    }
-    private final class DshDownloadBridge {
-        @JavascriptInterface
-        public void saveBase64File(String fileName, String mimeType, String base64Data) {
-            String safeName = fileName == null ? "DSH_Report.xlsx" : fileName.replaceAll("[\\\\/:*?\\\"<>|]", "_");
-            if (safeName.trim().isEmpty()) safeName = "DSH_Report.xlsx";
-            String safeMime = (mimeType == null || mimeType.trim().isEmpty())
-                ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : mimeType;
-            try {
-                byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ContentValues values = new ContentValues();
-                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
-                    values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
-                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/DSH Reports");
-                    values.put(MediaStore.Downloads.IS_PENDING, 1);
-                    Uri savedUri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                    if (savedUri == null) throw new IllegalStateException("Android tidak dapat membuat file di folder Download.");
-                    try (OutputStream output = getContentResolver().openOutputStream(savedUri)) {
-                        if (output == null) throw new IllegalStateException("Tidak dapat membuka file tujuan.");
-                        output.write(bytes);
-                        output.flush();
-                    }
-                    ContentValues done = new ContentValues();
-                    done.put(MediaStore.Downloads.IS_PENDING, 0);
-                    getContentResolver().update(savedUri, done, null, null);
-                } else {
-                    java.io.File folder = new java.io.File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "DSH Reports");
-                    if (!folder.exists() && !folder.mkdirs()) throw new IllegalStateException("Folder Download tidak dapat dibuat.");
-                    java.io.File outputFile = new java.io.File(folder, safeName);
-                    try (java.io.FileOutputStream output = new java.io.FileOutputStream(outputFile)) { output.write(bytes); }
-                }
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "File tersimpan di Download/DSH Reports", Toast.LENGTH_LONG).show());
-            } catch (Exception error) {
-                String message = error.getMessage() == null ? "Gagal menyimpan file." : error.getMessage();
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show());
-            }
-        }
     }
 
 }
