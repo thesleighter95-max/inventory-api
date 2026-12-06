@@ -6,7 +6,7 @@
 </style></head><body><main class="wrap">
 <section class="card"><div class="title">PO Mati Article Checker</div><div class="muted">Periksa artikel terhadap master ARTICLE BLOCK berdasarkan kombinasi STR_CD + PROD_CD. Artikel yang tidak ditemukan tetap masuk ke hasil.</div></section>
 <section class="card"><b>1. Master ARTICLE BLOCK</b><p class="muted">Master dibaca langsung dari Google Spreadsheet tab ARTICLE BLOCK. Data disimpan sementara di browser agar pemeriksaan berikutnya lebih cepat.</p><div class="row"><button id="refreshMaster" class="btn alt">Refresh Master dari Spreadsheet</button><span id="masterStatus" class="msg">Menghubungkan ke Spreadsheet...</span></div></section>
-<section class="card"><b>2. Data Raw Article</b><p class="muted">Upload file raw artikel. Pastikan tersedia kolom PROD CD dan jumlah pesanan (Ord Qty). STR CD default 06037 dan STR NM MATARAM, bisa diubah.</p><div class="grid" style="margin:12px 0"><div class="field"><label>STR CD</label><input id="storeCode" value="06037"></div><div class="field"><label>STR NM</label><input id="storeName" value="MATARAM"></div></div><div class="row" style="margin:12px 0"><label style="font-size:12px;font-weight:700">Template Request: <input id="templateFile" type="file" accept=".xlsx,.xls"></label><label style="font-size:12px;font-weight:700">File artikel yang akan diperiksa: <input id="rawFile" type="file" accept=".xlsx,.xls,.csv"></label><button id="runCheck" class="btn" disabled>Periksa & Tambahkan Artikel</button><button id="export" class="btn alt" disabled>Download Excel Request</button></div><div id="runStatus" class="msg"></div></section>
+<section class="card"><b>2. Upload Artikel</b><p class="muted">Upload file raw artikel. Pastikan tersedia kolom PROD CD dan jumlah pesanan (Ord Qty). STR CD default 06037 dan STR NM MATARAM, bisa diubah.</p><div class="grid" style="margin:12px 0"><div class="field"><label>STR CD</label><input id="storeCode" value="06037"></div><div class="field"><label>STR NM</label><input id="storeName" value="MATARAM"></div></div><div class="row" style="margin:12px 0"><label style="font-size:12px;font-weight:700">File artikel yang akan diperiksa / ditambahkan: <input id="rawFile" type="file" accept=".xlsx,.xls,.csv"></label><button id="runCheck" class="btn" disabled>Periksa Artikel</button><button id="export" class="btn alt" disabled>Download Excel Request</button></div><div id="runStatus" class="msg"></div></section>
 <section class="card"><b>3. Ringkasan Hasil</b><div class="stats" style="margin-top:12px"><div class="stat"><small>Total Artikel</small><b id="total">0</b></div><div class="stat"><small>FOUND</small><b id="found">0</b></div><div class="stat"><small>NOT FOUND</small><b id="notFound">0</b></div><div class="stat"><small>PO Mati / Block</small><b id="blocked">0</b></div></div></section>
 <section class="card"><div class="row" style="justify-content:space-between"><b>Detail Pemeriksaan</b><span id="resultNote" class="muted">Belum ada pemeriksaan.</span></div><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>STR CD</th><th>PROD CD</th><th>PROD NM</th><th>DIV</th><th>CAT1</th><th>CAT NM</th><th>REASON</th><th>PROD STATUS</th><th>ORD QTY</th><th>CHECK</th></tr></thead><tbody id="results"><tr><td colspan="10" style="text-align:center;color:#64748b;padding:28px">Upload master dan raw article, lalu jalankan pemeriksaan.</td></tr></tbody></table></div></section>
 </main>
@@ -26,8 +26,7 @@ async function loadMaster(){const tx=db.transaction('data','readonly'),req=tx.ob
 async function refreshMasterFromSheet(){const btn=$('refreshMaster');try{btn.disabled=true;$('masterStatus').textContent='Mengambil ARTICLE BLOCK dari Spreadsheet...';const response=await fetch(MASTER_CSV_URL,{cache:'no-store'});if(!response.ok)throw Error('Spreadsheet merespons HTTP '+response.status);const csv=await response.text();if(!csv||csv.trim().length<10||!csv.includes('STR_CD'))throw Error('CSV tidak terbaca. Pastikan Spreadsheet dapat dilihat oleh siapa saja yang memiliki link dan nama tab tepat ARTICLE BLOCK.');const wb=XLSX.read(csv,{type:'string'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false});await saveMaster(rows);$('masterStatus').textContent='Terhubung ke Spreadsheet · '+master.length.toLocaleString('id-ID')+' baris · diperbarui '+new Date().toLocaleTimeString('id-ID');}catch(e){$('masterStatus').textContent='Gagal mengambil master: '+e.message;}finally{btn.disabled=false;}}
 $('refreshMaster').addEventListener('click',refreshMasterFromSheet);
 $('runCheck').addEventListener('click',async()=>{try{
-const tf=$('templateFile').files[0],f=$('rawFile').files[0];
-if(!tf)throw Error('Pilih Template Request Excel terlebih dahulu.');
+const f=$('rawFile').files[0];
 if(!f)throw Error('Pilih file artikel yang akan diperiksa.');
 if(!master.length)throw Error('Master ARTICLE BLOCK belum dimuat.');
 const rows=await readRows(f);if(!rows.length)throw Error('File artikel kosong.');
@@ -46,19 +45,18 @@ render();$('export').disabled=false;$('runStatus').textContent='Pemeriksaan sele
 }catch(e){$('runStatus').textContent='Gagal: '+e.message}});
 function render(){const found=results.filter(x=>x.check==='FOUND').length,missing=results.length-found,blocked=results.filter(x=>x.check==='FOUND'&&String(x.reason||'').trim()!=='').length;$('total').textContent=results.length.toLocaleString('id-ID');$('found').textContent=found.toLocaleString('id-ID');$('notFound').textContent=missing.toLocaleString('id-ID');$('blocked').textContent=blocked.toLocaleString('id-ID');$('resultNote').textContent='FOUND '+found+' • NOT FOUND '+missing+' • ditemukan dengan REASON terisi';$('results').innerHTML=results.map(x=>'<tr><td>'+esc(x.storeCode)+'</td><td>'+esc(x.prod)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.div)+'</td><td>'+esc(x.cat)+'</td><td>'+esc(x.catnm)+'</td><td>'+esc(x.reason)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.qty)+'</td><td class="'+(x.check==='FOUND'?'found':'missing')+'">'+x.check+'</td></tr>').join('')||'<tr><td colspan="10">Tidak ada data.</td></tr>'}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('export').addEventListener('click',async()=>{try{
-const tf=$('templateFile').files[0];if(!tf)throw Error('Template Request belum dipilih.');
-const wb=XLSX.read(await tf.arrayBuffer(),{type:'array',cellStyles:true});
-const ws=wb.Sheets['Request'];if(!ws)throw Error('Sheet Request tidak ditemukan pada template.');
-const ref=ws['!ref']||'A1:K203',range=XLSX.utils.decode_range(ref);
-let header=-1,map={};for(let rr=range.s.r;rr<=Math.min(range.e.r,30);rr++){const vals=[];for(let c=range.s.c;c<=range.e.c;c++){const cell=ws[XLSX.utils.encode_cell({r:rr,c})];vals.push(cell?cell.v:'');}const hm=headerMap(vals);if(idx(hm,['STR CD'])>=0&&idx(hm,['PROD CD'])>=0){header=rr;map=hm;break;}}
-if(header<0)throw Error('Header STR CD dan PROD CD tidak ditemukan pada sheet Request.');
-const col={store:idx(map,['STR CD']),storeName:idx(map,['STR NM']),div:idx(map,['DIV']),cat:idx(map,['CAT1']),catnm:idx(map,['CAT NM']),prod:idx(map,['PROD CD']),name:idx(map,['PROD NM']),type:idx(map,['TYPE']),lock:idx(map,['LOCK']),qty:idx(map,['REQUESTED PO QTY (요청 PO 수량)','REQUESTED PO QTY']),exception:idx(map,['EXCEPTION TYPE (예외유형)','EXCEPTION TYPE'])};
-const first=header+1,last=Math.max(range.e.r,first+results.length-1);
-for(let rr=first;rr<=last;rr++){for(let cc=range.s.c;cc<=Math.max(range.e.c,10);cc++){const addr=XLSX.utils.encode_cell({r:rr,c:cc});if(ws[addr]){ws[addr].v='';ws[addr].w='';}}}
-results.forEach((x,i)=>{const rr=first+i;const vals={[col.store]:x.storeCode,[col.storeName]:x.storeName,[col.div]:x.div,[col.cat]:x.cat,[col.catnm]:x.catnm,[col.prod]:x.prod,[col.name]:x.name,[col.type]:x.type,[col.lock]:x.lock,[col.qty]:x.qty,[col.exception]:x.exception};Object.entries(vals).forEach(([cc,v])=>{if(Number(cc)>=0){const addr=XLSX.utils.encode_cell({r:rr,c:Number(cc)});ws[addr]={t:'s',v:String(v==null?'':v)};}});});
-range.e.r=Math.max(range.e.r,first+results.length-1);ws['!ref']=XLSX.utils.encode_range(range);
-XLSX.writeFile(wb,'PO_Mati_Request_'+($('storeCode').value||'Store')+'.xlsx',{cellStyles:true});
+$('export').addEventListener('click',()=>{try{
+if(!results.length)throw Error('Belum ada hasil pemeriksaan.');
+const headers=['STR CD','STR NM','DIV','CAT1','CAT NM','PROD CD','PROD NM','TYPE','LOCK','Requested PO qty (요청 PO 수량)','Exception type (예외유형)'];
+const aoa=[['Update',new Date()],[],headers,...results.map(x=>[x.storeCode,x.storeName,x.div,x.cat,x.catnm,x.prod,x.name,x.type,x.lock,x.qty,x.exception])];
+const ws=XLSX.utils.aoa_to_sheet(aoa);
+ws['!cols']=[{wch:12},{wch:18},{wch:18},{wch:12},{wch:25},{wch:16},{wch:42},{wch:12},{wch:14},{wch:24},{wch:24}];
+ws['!autofilter']={ref:'A3:K'+(3+results.length)};
+ws['!freeze']={xSplit:0,ySplit:3};
+const how=[['How to use / 작성 방법'],[],['1. Upload the article request file in PO Mati Checker.'],['2. Required columns: STR CD (store code), PROD CD (product code). Everything else is optional.'],['3. Requested PO qty: leave blank if not given.'],['4. Exception type: if not present in source file, it is set to None.'],['5. Header position is auto-detected. Keep the header names STR CD and PROD CD.'],['6. Article data is matched using STR CD + PROD CD against ARTICLE BLOCK master.'],['7. LOCK is filled with ORDERING only when REASON = ORDERING: MEMO_PEMBATASAN_PO.'],['8. Articles not found in master are still included; master-derived fields remain blank.']];
+const ws2=XLSX.utils.aoa_to_sheet(how);ws2['!cols']=[{wch:115}];
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Request');XLSX.utils.book_append_sheet(wb,ws2,'How to use');
+XLSX.writeFile(wb,'PO_Mati_Request_'+($('storeCode').value||'Store')+'.xlsx');
 }catch(e){$('runStatus').textContent='Gagal export: '+e.message}});
 openDb().then(async()=>{await loadMaster();if(!master.length)await refreshMasterFromSheet();}).catch(e=>$('masterStatus').textContent='IndexedDB tidak tersedia: '+e.message);
 })();
