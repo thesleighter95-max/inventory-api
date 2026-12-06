@@ -4,18 +4,18 @@
 *{box-sizing:border-box}#initialLoading{position:fixed;inset:0;z-index:9999;background:rgba(7,13,24,.96);display:flex;align-items:center;justify-content:center;padding:24px}#initialLoading[hidden]{display:none}.loadingBox{width:min(420px,100%);padding:28px;border:1px solid #30415e;border-radius:16px;background:#121d30;text-align:center;box-shadow:0 20px 60px #0008}.loadingSpinner{width:34px;height:34px;border:3px solid #33445f;border-top-color:#818cf8;border-radius:50%;margin:0 auto 16px;animation:nieSpin .8s linear infinite}@keyframes nieSpin{to{transform:rotate(360deg)}}#saveToast{position:fixed;right:20px;bottom:20px;z-index:10000;max-width:min(420px,calc(100vw - 40px));padding:13px 17px;border-radius:12px;background:#263650;color:#e8eef8;border:1px solid #405477;box-shadow:0 12px 35px #0008;font-weight:700}#saveToast[hidden]{display:none}#saveToast.ok{background:#064e3b;border-color:#059669}#saveToast.err{background:#7f1d1d;border-color:#dc2626}body{margin:0;background:#0b1220;color:#e8eef8;font:14px Arial,sans-serif}.wrap{max-width:1440px;margin:auto;padding:22px}.top,.row,.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.eyebrow{font-size:10px;letter-spacing:2px;color:#a5b4fc;font-weight:800}h1{font-size:27px;margin:7px 0}.sub,.hint,.muted{color:#91a2ba;font-size:12px}.card{background:#121d30;border:1px solid #26364f;border-radius:16px;padding:17px;margin-top:16px}.tabs{display:flex;gap:8px;overflow:auto;margin-top:18px}.tab,button{border:0;border-radius:10px;padding:11px 15px;background:#263650;color:#e8eef8;font-weight:700;cursor:pointer;white-space:nowrap}.tab.active{background:#686df0}.primary{background:#059669}.tab-panel{display:none}.tab-panel.active{display:block}.search{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:9px}.field label{display:block;color:#a9b8cc;font-size:11px;font-weight:bold;margin-bottom:6px}input,select{width:100%;min-width:0;background:#0b1424;border:1px solid #31425e;border-radius:10px;color:white;padding:12px;font:inherit}input:focus,select:focus{outline:2px solid #7c83ff}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}.tile{background:#0b1424;border:1px solid #26364f;border-radius:11px;padding:12px;overflow-wrap:anywhere}.tile small{display:block;color:#91a2ba;margin-bottom:6px}.edit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}.actions{display:flex;justify-content:flex-end;gap:9px;margin-top:16px;flex-wrap:wrap}#msg{margin-top:11px;font-size:12px;color:#91a2ba}#msg.err{color:#fb7185}#msg.ok{color:#34d399}.status{font-size:11px;color:#91a2ba}.results{display:grid;gap:8px;margin-top:12px}.item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;background:#17243a;border:1px solid #334155;border-radius:11px;padding:12px;text-align:left;color:#e5edf8;width:100%;min-width:0;box-sizing:border-box}.item>span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}.item strong{display:block;margin-bottom:4px;white-space:normal;overflow-wrap:anywhere}.item small{display:block;color:#a7b6cc;font-size:11px;line-height:1.5;white-space:normal;overflow-wrap:anywhere;word-break:break-word}.item>span:last-child{text-align:right;white-space:normal}.pill{font-size:10px;padding:5px 8px;border-radius:99px;background:#263650;color:#cbd5e1}.pill.good{background:#064e3b;color:#a7f3d0}.pill.warn{background:#713f12;color:#fde68a}.tablewrap{overflow:auto;margin-top:12px}table{width:100%;border-collapse:collapse;min-width:760px}th,td{padding:11px 10px;border-bottom:1px solid #26364f;text-align:left;font-size:12px}th{color:#9fb0c8;font-size:10px;letter-spacing:.7px}td{color:#e5edf8}.empty{padding:22px;text-align:center;color:#91a2ba;background:#0b1424;border-radius:10px}.filters{display:grid;grid-template-columns:1fr 180px 180px;gap:9px;margin-top:14px}.note{color:#b8c7dc;background:#17243a;padding:12px;border-radius:10px;margin-top:14px;font-size:12px}@media(max-width:760px){.wrap{padding:13px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.edit{grid-template-columns:repeat(2,minmax(0,1fr))}.search{grid-template-columns:1fr 1fr}.search .field{grid-column:1/-1}.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:auto}.filters button{grid-column:1/-1}}@media(max-width:430px){.card{padding:13px}.edit{grid-template-columns:1fr}.grid{gap:8px}.tabs button{padding:10px 12px;font-size:12px}.results{width:100%;min-width:0}.item{grid-template-columns:minmax(0,1fr);gap:7px;padding:12px}.item>span:last-child{text-align:left;border-top:1px solid #334155;padding-top:7px}.item>span:first-child,.item>span:last-child{width:100%;min-width:0}.item small{font-size:12px;line-height:1.45}.item strong{font-size:14px;line-height:1.35}}
 </style><script src="https://unpkg.com/html5-qrcode"></script>
 </head><body><div id="initialLoading"><div class="loadingBox"><div class="loadingSpinner"></div><div class="eyebrow">DSH / NIE MANAGEMENT</div><h2 style="margin:12px 0 6px">Memuat Data</h2><p id="initialLoadingText" class="sub">Memuat Inventory dan data NIE secara bersamaan. Mohon tunggu...</p><button id="loadingRetry" hidden style="margin-top:14px">Coba Muat Ulang</button></div></div><div id="saveToast" hidden></div><main class="wrap">
-<header class="top"><div><div class="eyebrow">DSH / APPLICATION</div><h1>NIE Management</h1><p class="sub">Master artikel dan stok mengikuti Inventory. Data perizinan tersimpan terpisah.</p></div><div class="status" id="status">Menyiapkan data...</div></header>
+<header class="top"><div><div class="eyebrow">DSH / APPLICATION</div><h1>NIE Management</h1></div><div class="status" id="status">Menyiapkan data...</div></header>
 <nav class="tabs"><button class="tab active" data-tab="update">Update NIE</button><button class="tab" data-tab="session">Hasil Scan <span id="sessionCount">0</span></button><button class="tab" data-tab="master">Master Artikel</button></nav>
 <section class="tab-panel active" id="panel-update">
-<div class="card"><div class="eyebrow">SCAN / CARI ARTIKEL</div><div class="search" style="margin-top:10px"><div class="field"><label>BARCODE / PROD CODE / NAMA ARTIKEL</label><input id="q" autocomplete="off" placeholder="Scan barcode atau ketik kode/nama artikel"></div><button class="primary" id="find">Cari Artikel</button><button id="cameraToggle">Kamera Scan</button><button id="clear">Reset</button></div><div id="cameraPanel" hidden style="margin-top:12px"><div id="nieReader" style="width:100%;max-width:520px;margin:auto"></div><button id="cameraStop" style="margin-top:8px">Tutup Kamera</button></div><p class="hint">Scanner USB/Bluetooth dapat langsung mengisi kolom. Tekan Enter untuk mencari.</p><div id="msg" aria-live="polite"></div><div class="results" id="searchResults" hidden></div></div>
+<div class="card"><div class="eyebrow">SCAN / CARI ARTIKEL</div><div class="search" style="margin-top:10px"><div class="field"><label>BARCODE / PROD CODE / NAMA ARTIKEL</label><input id="q" autocomplete="off" placeholder="Scan barcode atau ketik kode/nama artikel"></div><button class="primary" id="find">Cari Artikel</button><button id="cameraToggle">Kamera Scan</button><button id="clear">Reset</button></div><div id="cameraPanel" hidden style="margin-top:12px"><div id="nieReader" style="width:100%;max-width:520px;margin:auto"></div><button id="cameraStop" style="margin-top:8px">Tutup Kamera</button></div><div id="msg" aria-live="polite"></div><div class="results" id="searchResults" hidden></div></div>
 <div class="card" id="detail" hidden><div class="head"><div><div class="eyebrow">DATA ARTIKEL INVENTORY</div><h2 id="name" style="margin:6px 0">-</h2><div class="sub" id="code">ProdCode: -</div></div><span id="nieStatus" class="pill">-</span></div>
 <div class="grid"><div class="tile"><small>BARCODE</small><b id="barcode">-</b></div><div class="tile"><small>STOCK QTY · LIVE INVENTORY</small><b id="stock">-</b></div><div class="tile"><small>CATEGORY</small><b id="category">-</b></div><div class="tile"><small>STATUS ARTIKEL</small><b id="productStatus">-</b></div></div>
 <div class="eyebrow" style="margin-top:20px">INFORMASI PERIZINAN NIE</div><div class="edit"><div class="field"><label>NIE</label><input id="nie" placeholder="Nomor NIE"></div><div class="field"><label>EXP DATE</label><input id="expDate" type="date"></div><div class="field"><label>TANGGAL TERBIT NIE</label><input id="tglTerbit" type="date"></div><div class="field"><label>EXP NIE</label><input id="expNie" type="date"></div><div class="field"><label>KODE VENDOR</label><input id="vendorCode" placeholder="Kode vendor" readonly aria-readonly="true"></div><div class="field"><label>NAMA VENDOR</label><input id="vendorName" placeholder="Nama vendor" readonly aria-readonly="true"></div></div>
-<div class="actions"><button id="cancel">Batalkan</button><button class="primary" id="save">Simpan & Lanjut Scan</button></div><p class="hint">Data stok, kategori, dan nama artikel hanya dibaca dari Inventory. Halaman ini tidak mengubah data Inventory.</p></div>
+<div class="actions"><button id="cancel">Batalkan</button><button class="primary" id="save">Simpan & Lanjut Scan</button></div></div>
 </section>
-<section class="tab-panel" id="panel-session"><div class="card"><div class="head"><div><div class="eyebrow">HASIL SCAN</div><h2 style="margin:6px 0">Riwayat Scan</h2><div class="sub">Data dibaca dari spreadsheet NIE_SCAN_LOG.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="sessionRefresh">Muat Ulang</button><button class="primary" id="export">Export Excel</button></div></div><div class="filters" style="grid-template-columns:1fr 1fr auto"><div class="field"><label>DARI TANGGAL</label><input type="date" id="scanDateFrom"></div><div class="field"><label>SAMPAI TANGGAL</label><input type="date" id="scanDateTo"></div><button id="allDates" style="align-self:end">Semua Tanggal</button></div><div class="sub" id="scanFilterInfo" style="margin-top:10px">Memuat riwayat...</div><div class="tablewrap" id="sessionTable"><div class="empty">Memuat riwayat scan...</div></div></div></section>
-<section class="tab-panel" id="panel-master"><div class="card"><div class="head"><div><div class="eyebrow">MASTER ARTIKEL</div><h2 style="margin:6px 0">Data Inventory</h2><div class="sub">Stock dan kategori mengikuti sumber Inventory.</div></div><button id="refresh">↻ Refresh Data</button></div><div class="filters"><input id="masterSearch" placeholder="Cari ProdCode / barcode / nama"><select id="categoryFilter"><option value="">Semua Category</option></select><select id="nieFilter"><option value="">Semua Status NIE</option><option value="ada">Sudah Ada NIE</option><option value="belum">Belum Ada NIE</option><option value="expired">NIE Kedaluwarsa</option></select></div><div class="tablewrap" id="masterTable"></div></div></section>
-<div class="note">Sumber artikel dan stok: spreadsheet Inventory. Sumber NIE dan tanggal perizinan: spreadsheet NIE. Keduanya dicocokkan menggunakan ProdCode. Harga tidak digunakan atau ditampilkan.</div>
+<section class="tab-panel" id="panel-session"><div class="card"><div class="head"><div><div class="eyebrow">HASIL SCAN</div><h2 style="margin:6px 0">Riwayat Scan</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="sessionRefresh">Muat Ulang</button><button class="primary" id="export">Export Excel</button></div></div><div class="filters" style="grid-template-columns:1fr 1fr auto"><div class="field"><label>DARI TANGGAL</label><input type="date" id="scanDateFrom"></div><div class="field"><label>SAMPAI TANGGAL</label><input type="date" id="scanDateTo"></div><button id="allDates" style="align-self:end">Semua Tanggal</button></div><div class="sub" id="scanFilterInfo" style="display:none">Memuat riwayat...</div><div class="tablewrap" id="sessionTable"><div class="empty">Memuat riwayat scan...</div></div></div></section>
+<section class="tab-panel" id="panel-master"><div class="card"><div class="head"><div><div class="eyebrow">MASTER ARTIKEL</div><h2 style="margin:6px 0">Data Inventory</h2></div><button id="refresh">↻ Refresh Data</button></div><div class="filters"><input id="masterSearch" placeholder="Cari ProdCode / barcode / nama"><select id="categoryFilter"><option value="">Semua Category</option></select><select id="nieFilter"><option value="">Semua Status NIE</option><option value="ada">Sudah Ada NIE</option><option value="belum">Belum Ada NIE</option><option value="expired">NIE Kedaluwarsa</option></select></div><div class="tablewrap" id="masterTable"></div></div></section>
+
 </main>
 <script>
 const API_URL="https://script.google.com/macros/s/AKfycbyCGr0dFCKJd4Q6-uFYW5Do_AAWTqL85fofwyvVAXZCkGODBSCBt8cRZ_LVk7ZA3zv0/exec";
@@ -28,7 +28,7 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;",
 async function getToken(){let raw=localStorage.getItem("inv_sess_v1");if(!raw)throw Error("Sesi PDA Mini tidak ditemukan. Silakan login kembali.");let d=JSON.parse(decodeURIComponent(escape(atob(raw))));if(!d||!d.t||!d.exp||Date.now()>d.exp)throw Error("Sesi PDA Mini kedaluwarsa.");if(d.nieToken)return d.nieToken;let r=await fetch("/api/nie-session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessToken:d.t}),cache:"no-store"});let j=await r.json();if(!r.ok||!j.success||!j.nieToken)throw Error(j.message||"Gagal membuat sesi NIE.");d.nieToken=j.nieToken;localStorage.setItem("inv_sess_v1",btoa(unescape(encodeURIComponent(JSON.stringify(d)))));return d.nieToken}
 async function api(action,p={}){let token=await getToken(),r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({...p,action,token}),cache:"no-store"}),j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Permintaan gagal");return j}
 function groupInventory(rows){let m=new Map();for(let i=2;i<rows.length;i++){let r=rows[i],code=String(r[0]||"").trim();if(!code)continue;let p=m.get(code);if(!p){p={code,name:r[2]||"",stock:r[4]||"0",status:r[6]||"",category:r[7]||"",barcodes:[],nie:null};m.set(code,p)}let b=String(r[1]||"").trim();if(b&&!p.barcodes.includes(b))p.barcodes.push(b)}return [...m.values()]}
-function mergeData(){let n=new Map();nieRows.forEach(x=>{let k=String(x.code||"").trim();if(k&&!n.has(k))n.set(k,x)});catalog=groupInventory(inventory).map(p=>({...p,nieData:n.get(p.code)||null}));$("status").textContent="Inventory "+catalog.length.toLocaleString("id-ID")+" artikel • NIE "+n.size.toLocaleString("id-ID")+" artikel"}
+function mergeData(){let n=new Map();nieRows.forEach(x=>{let k=String(x.code||"").trim();if(k&&!n.has(k))n.set(k,x)});catalog=groupInventory(inventory).map(p=>({...p,nieData:n.get(p.code)||null}));$("status").textContent="Data siap"}
 function openNieCache(mode){return new Promise(resolve=>{try{if(!window.indexedDB)return resolve(null);let req=indexedDB.open("mini-mataram-inventory-cache",1);req.onsuccess=e=>{let db=e.target.result;try{let tx=db.transaction("snapshots",mode),store=tx.objectStore("snapshots");resolve({db,store})}catch(err){db.close();resolve(null)}};req.onerror=()=>resolve(null)}catch(e){resolve(null)}})}
 async function readStartupCache(){let h=await openNieCache("readonly");if(!h)return null;return new Promise(resolve=>{let a=h.store.get("latest"),b=h.store.get("nie_latest");let done=()=>{if(a.readyState==="done"&&b.readyState==="done"){let iv=a.result&&a.result.rows, nv=b.result&&b.result.rows;h.db.close();resolve(Array.isArray(iv)&&iv.length>1&&Array.isArray(nv)?{inventory:iv,nieRows:nv}:null)}};a.onsuccess=done;a.onerror=()=>{h.db.close();resolve(null)};b.onsuccess=done;b.onerror=()=>{h.db.close();resolve(null)}})}
 async function saveNieCache(rows){let h=await openNieCache("readwrite");if(!h)return;return new Promise(resolve=>{let q=h.store.put({rows,savedAt:Date.now()},"nie_latest");q.onsuccess=()=>{h.db.close();resolve()};q.onerror=()=>{h.db.close();resolve()}})}
@@ -67,10 +67,20 @@ function show(p){selected=p;let n=p.nieData||{};original={nie:n.nie||"",expDate:
 function normalizeBarcode(v){return String(v||"").trim().replace(/^0+/,"")}function search(q){let raw=q.trim().toLowerCase(),digits=raw.replace(/\D/g,"");if(!raw)return[];let exact=catalog.filter(p=>p.barcodes.some(b=>b===q.trim()));if(exact.length)return exact;let norm=catalog.filter(p=>p.barcodes.some(b=>normalizeBarcode(b)===normalizeBarcode(q)));if(norm.length)return norm;let numeric=Number(normalizeBarcode(q));if(Number.isFinite(numeric)&&numeric>0){let byNumeric=catalog.filter(p=>p.barcodes.some(b=>{let n=Number(normalizeBarcode(b));return Number.isFinite(n)&&n===numeric}));if(byNumeric.length)return byNumeric}let byCode=catalog.filter(p=>p.code.toLowerCase()===raw||p.code.replace(/\D/g,"")===digits);if(byCode.length)return byCode;let words=raw.split(/\s+/);return catalog.filter(p=>words.every(w=>(p.name+" "+p.code).toLowerCase().includes(w))).slice(0,40)}
 function renderSearch(list){let box=$("searchResults");box.innerHTML="";box.hidden=false;list.forEach(p=>{let b=document.createElement("button");b.className="item";b.innerHTML='<span><strong>'+esc(p.name)+'</strong><small>ProdCode: '+esc(p.code)+' · Barcode: '+esc(p.barcodes.join(" / ")||"-")+' · Category: '+esc(p.category||"-")+'</small></span><span><b>Stok '+esc(p.stock||"0")+'</b><br><small>'+ (statusNie(p)==="ada"?"NIE tersedia":"NIE belum ada")+'</small></span>';b.onclick=()=>{box.hidden=true;box.replaceChildren();show(p);msg("Artikel dipilih. Detail artikel ditampilkan. Tekan Simpan untuk memasukkannya ke Hasil Scan.","ok");$("detail").scrollIntoView({behavior:"smooth",block:"start"})};box.appendChild(b)})}
 async function find(){let q=$("q").value.trim();if(!q)return;$("find").disabled=true;$("detail").hidden=true;$("searchResults").hidden=true;msg("Mencari artikel...");try{if(!catalog.length)await loadAll(false);let list=search(q);if(!list.length)msg("Artikel tidak ditemukan di Inventory.","err");else{renderSearch(list);msg("Ditemukan "+list.length+" artikel. Pilih artikel yang sesuai dari daftar.","ok")}}catch(e){msg(e.message,"err")}finally{$("find").disabled=false}}
-async function save(){
+let saveQueue=Promise.resolve(),pendingSaves=0;
+function resetEditorAfterQueue(){
+  $("q").value="";
+  $("detail").hidden=true;
+  $("searchResults").hidden=true;
+  $("searchResults").replaceChildren();
+  selected=null;
+  original=null;
+  ["nie","expDate","tglTerbit","expNie","vendorCode","vendorName"].forEach(k=>$(k).value="");
+  $("q").focus();
+}
+function save(){
   if(!selected)return;
-  $("save").disabled=true;
-  msg("Penyimpanan berjalan di latar belakang. Halaman tetap bisa digunakan.","");toast("Menyimpan data NIE dan riwayat scan...","pending");
+  const targetCode=selected.code;
   const payload={
     row:selected.nieData?.row||0,
     code:selected.code,
@@ -81,42 +91,39 @@ async function save(){
     expDate:$("expDate").value,
     tglTerbit:$("tglTerbit").value,
     expNie:$("expNie").value,
-    vendorCode:original.vendorCode||"",
-    vendorName:original.vendorName||""
+    vendorCode:original?.vendorCode||"",
+    vendorName:original?.vendorName||""
   };
-  try{
-    // Satu request menyimpan master NIE sekaligus snapshot riwayat.
-    const result=await api("save_scan",payload);
-    const updated={...payload,row:result.row||selected.nieData?.row||0,stockQty:selected.stock};
-    selected.nieData=updated;
-    const ix=nieRows.findIndex(x=>String(x.code).trim()===selected.code);
-    if(ix>=0)nieRows[ix]={...nieRows[ix],...updated};
-    else nieRows.push(updated);
-    renderMaster();
-
-    // Jangan tarik ulang seluruh riwayat (bisa ribuan baris) setelah setiap simpan.
-    if(result.scan){
-      scanLogRows.unshift(result.scan);
-      scanLogLoaded=true;
-      renderSession();
+  // Lepaskan form segera agar artikel berikutnya bisa dipilih saat request berjalan.
+  resetEditorAfterQueue();
+  pendingSaves++;
+  msg("Artikel masuk antrean simpan. Kamu bisa langsung memilih artikel berikutnya.","ok");
+  toast(pendingSaves+" data dalam antrean penyimpanan...","pending");
+  saveQueue=saveQueue.then(async()=>{
+    try{
+      const result=await api("save_scan",payload);
+      const updated={...payload,row:result.row||payload.row||0,stockQty:payload.stock};
+      const target=catalog.find(p=>String(p.code).trim()===String(targetCode).trim());
+      if(target)target.nieData=updated;
+      const ix=nieRows.findIndex(x=>String(x.code).trim()===String(targetCode).trim());
+      if(ix>=0)nieRows[ix]={...nieRows[ix],...updated};
+      else nieRows.push(updated);
+      if(result.scan){
+        scanLogRows.unshift(result.scan);
+        scanLogLoaded=true;
+        renderSession();
+      }
+      renderMaster();
+      pendingSaves--;
+      toast(pendingSaves?("Tersimpan. "+pendingSaves+" data masih dalam antrean."):"Berhasil disimpan. Data NIE dan hasil scan sudah tersimpan.","ok");
+    }catch(e){
+      pendingSaves--;
+      toast("Gagal menyimpan "+(payload.name||payload.code)+": "+(e.message||e),"err");
+      console.error("NIE save queue error:",targetCode,e);
     }
-    $("nieStatus").textContent=payload.nie?"Sudah Ada NIE":"Belum Ada NIE";
-    $("nieStatus").className="pill "+(payload.nie?"good":"warn");
-    msg("Data NIE dan hasil scan berhasil disimpan.","ok");toast("Berhasil disimpan. Data NIE dan riwayat scan sudah tersimpan.","ok");
-    $("q").value="";
-    $("detail").hidden=true;
-    $("searchResults").hidden=true;
-    $("searchResults").replaceChildren();
-    selected=null;
-    original=null;
-    $("q").focus();
-  }catch(e){
-    msg(e.message,"err");toast("Gagal menyimpan: "+e.message,"err");
-  }finally{
-    $("save").disabled=false;
-  }
-}
-function scanDateOf(x){let s=String(x.scanAt||"");return /^\\d{4}-\\d{2}-\\d{2}/.test(s)?s.slice(0,10):""}
+    if(pendingSaves>0)toast(pendingSaves+" data masih dalam antrean penyimpanan...","pending");
+  });
+}function scanDateOf(x){let s=String(x.scanAt||"");return /^\\d{4}-\\d{2}-\\d{2}/.test(s)?s.slice(0,10):""}
 function currentScanRows(){let from=$("scanDateFrom").value,to=$("scanDateTo").value;return scanLogRows.filter(x=>{let d=scanDateOf(x);return (!from||d>=from)&&(!to||d<=to)})}
 async function loadScanLog(){$("sessionTable").innerHTML='<div class="empty">Memuat riwayat dari spreadsheet...</div>';$("scanFilterInfo").textContent="Mengambil data NIE_SCAN_LOG...";try{let j=await api("scanlog_list",{});if(!Array.isArray(j.results))throw Error("Respons riwayat tidak valid.");scanLogRows=j.results;scanLogLoaded=true;renderSession()}catch(e){$("sessionTable").innerHTML='<div class="empty">'+esc(e.message)+'</div>';$("scanFilterInfo").textContent="Gagal membaca riwayat spreadsheet.";throw e}}
 function renderSession(){let rows=currentScanRows();$("sessionCount").textContent=scanLogRows.length;let from=$("scanDateFrom").value,to=$("scanDateTo").value;let range=from||to?(" Rentang: "+(from||"awal")+" s.d. "+(to||"terakhir")):" Semua tanggal";$("scanFilterInfo").textContent=rows.length+" data ditampilkan dari "+scanLogRows.length+" catatan."+range;let box=$("sessionTable");if(!rows.length){box.innerHTML='<div class="empty">Tidak ada data scan pada rentang tanggal ini.</div>';return}box.innerHTML='<table><thead><tr><th>BARCODE</th><th>PROD NAME</th><th>STOCK QTY</th><th>NIE</th><th>EXP DATE</th><th>TGL TERBIT NIE</th><th>EXPI NIE</th><th>CD VENDOR</th><th>VENDOR NAME</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.barcode||"-")+'</td><td>'+esc(x.name||"-")+'</td><td>'+esc(x.stock||"0")+'</td><td>'+esc(x.nie||"-")+'</td><td>'+esc(x.expDate||"-")+'</td><td>'+esc(x.tglTerbit||"-")+'</td><td>'+esc(x.expNie||"-")+'</td><td>'+esc(x.vendorCode||"-")+'</td><td>'+esc(x.vendorName||"-")+'</td></tr>').join("")+'</tbody></table>'}
