@@ -4079,6 +4079,29 @@ var lastFoundItem=null;window._multiItems=[];submitCount=0;submitSessionLog=[];i
    ===================================================== */
 var SESSION_KEY="inv_sess_v1";
 var DSH_IS_ANDROID_APP=!!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform());
+/* APK ONLY: sembunyikan tombol Export; versi web tidak terpengaruh. */
+(function(){
+  if(!DSH_IS_ANDROID_APP)return;
+  function hideExportButtons(root){
+    try{
+      (root||document).querySelectorAll("button,[role='button'],input[type='button'],input[type='submit']").forEach(function(el){
+        var label=((el.innerText||el.textContent||"")+" "+(el.getAttribute("aria-label")||"")+" "+(el.getAttribute("title")||"")).trim();
+        var action=(el.getAttribute("onclick")||"");
+        if(/\bexport\b/i.test(label)||/\bexport\b/i.test(action)){
+          el.style.setProperty("display","none","important");
+          el.setAttribute("data-apk-export-hidden","1");
+        }
+      });
+    }catch(e){}
+  }
+  function init(){
+    hideExportButtons(document);
+    if(window.MutationObserver){
+      new MutationObserver(function(){hideExportButtons(document);}).observe(document.documentElement,{childList:true,subtree:true});
+    }
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
 var SESSION_TTL=DSH_IS_ANDROID_APP?365*24*60*60*1000:8*60*60*1000; // APK 365 hari, browser tetap 8 jam
 try{if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",dshInitRememberLogin);else dshInitRememberLogin();}catch(e){}
 
