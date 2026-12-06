@@ -55,7 +55,7 @@ let header=-1,map={};for(let rr=range.s.r;rr<=Math.min(range.e.r,30);rr++){const
 if(header<0)throw Error('Header STR CD dan PROD CD tidak ditemukan pada sheet Request.');
 const col={store:idx(map,['STR CD']),storeName:idx(map,['STR NM']),div:idx(map,['DIV']),cat:idx(map,['CAT1']),catnm:idx(map,['CAT NM']),prod:idx(map,['PROD CD']),name:idx(map,['PROD NM']),type:idx(map,['TYPE']),lock:idx(map,['LOCK']),qty:idx(map,['REQUESTED PO QTY (요청 PO 수량)','REQUESTED PO QTY']),exception:idx(map,['EXCEPTION TYPE (예외유형)','EXCEPTION TYPE'])};
 const first=header+1,last=Math.max(range.e.r,first+results.length-1);
-for(let rr=first;rr<=last;rr++){for(let cc=range.s.c;cc<=Math.max(range.e.c,10);cc++){const addr=XLSX.utils.encode_cell({r:rr,c:cc});if(ws[addr])delete ws[addr];}}
+for(let rr=first;rr<=last;rr++){for(let cc=range.s.c;cc<=Math.max(range.e.c,10);cc++){const addr=XLSX.utils.encode_cell({r:rr,c:cc});if(ws[addr]){ws[addr].v='';ws[addr].w='';}}}
 results.forEach((x,i)=>{const rr=first+i;const vals={[col.store]:x.storeCode,[col.storeName]:x.storeName,[col.div]:x.div,[col.cat]:x.cat,[col.catnm]:x.catnm,[col.prod]:x.prod,[col.name]:x.name,[col.type]:x.type,[col.lock]:x.lock,[col.qty]:x.qty,[col.exception]:x.exception};Object.entries(vals).forEach(([cc,v])=>{if(Number(cc)>=0){const addr=XLSX.utils.encode_cell({r:rr,c:Number(cc)});ws[addr]={t:'s',v:String(v==null?'':v)};}});});
 range.e.r=Math.max(range.e.r,first+results.length-1);ws['!ref']=XLSX.utils.encode_range(range);
 XLSX.writeFile(wb,'PO_Mati_Request_'+($('storeCode').value||'Store')+'.xlsx',{cellStyles:true});
