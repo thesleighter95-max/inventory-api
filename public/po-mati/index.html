@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220"><title>PO Mati Checker | DSH</title>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#172033;font:14px Arial,sans-serif}.wrap{max-width:1500px;margin:auto;padding:18px}.card{background:#fff;border:1px solid #e2e8f0;border-radius:15px;padding:16px;margin-bottom:13px}.title{font-size:24px;font-weight:800;color:#173b73}.muted{font-size:12px;color:#64748b;line-height:1.55}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field label{display:block;font-size:11px;font-weight:800;color:#475569;margin-bottom:7px}.field input{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}.btn{border:0;border-radius:9px;padding:10px 14px;background:#1d4ed8;color:white;font-weight:700;cursor:pointer}.btn:disabled{opacity:.5;cursor:not-allowed}.btn.alt{background:#0f766e}.btn.gray{background:#475569}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.stat{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:13px}.stat small{color:#64748b}.stat b{display:block;font-size:24px;margin-top:5px;color:#173b73}.tablewrap{overflow:auto;max-height:65vh;border:1px solid #e2e8f0;border-radius:10px}table{border-collapse:collapse;width:100%;min-width:1150px;font-size:12px}th,td{padding:9px 10px;border-bottom:1px solid #e5eaf1;text-align:left;white-space:nowrap}th{position:sticky;top:0;background:#173b73;color:#fff;z-index:1}tr:nth-child(even) td{background:#f8fafc}.found{color:#047857;font-weight:800}.missing{color:#b45309;font-weight:800}.pill{padding:4px 8px;border-radius:20px;background:#ecfdf5;color:#047857;font-size:10px;font-weight:800}.pill.warn{background:#fff7ed;color:#c2410c}.msg{font-size:12px;margin-top:8px;color:#475569}.hidden{display:none!important}@media(max-width:650px){.wrap{padding:9px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.title{font-size:20px}.card{padding:12px}}
 </style></head><body><main class="wrap">
@@ -34,29 +34,35 @@ let headerRow=-1,h={};for(let i=0;i<Math.min(rows.length,30);i++){const hm=heade
 if(headerRow<0)throw Error('Header PROD CD tidak ditemukan pada file artikel.');
 const ix={store:idx(h,aliases.store),storeName:idx(h,['STR NM','STR_NM','STORE NAME']),prod:idx(h,aliases.prod),name:idx(h,aliases.prodname),qty:idx(h,aliases.qty),type:idx(h,aliases.type),exception:idx(h,aliases.exception)};
 const lookup=new Map();master.forEach(m=>lookup.set(m.store+'|'+m.prod,m));
-results=rows.slice(headerRow+1).filter(r=>r.some(v=>String(v).trim()!=='')&&String(r[ix.prod]??'').trim()!=='').map(r=>{
+const added=rows.slice(headerRow+1).filter(r=>r.some(v=>String(v).trim()!=='')&&String(r[ix.prod]??'').trim()!==''&&!/^(TOT|TOTAL|GRAND TOTAL)$/i.test(String(r[ix.prod]).trim())).map(r=>{
 const sc=ix.store>=0&&String(r[ix.store]||'').trim()?String(r[ix.store]).trim():$('storeCode').value.trim();
 const sn=ix.storeName>=0&&String(r[ix.storeName]||'').trim()?String(r[ix.storeName]).trim():$('storeName').value.trim();
 const code=String(r[ix.prod]||'').trim(),m=lookup.get(normStore(sc)+'|'+norm(code));
 return {storeCode:sc,storeName:sn,prod:code,name:m&&m.prodname?m.prodname:(ix.name<0?'':r[ix.name]||''),div:m?m.div:'',cat:m?m.cat:'',catnm:m?m.catnm:'',type:ix.type<0?'':r[ix.type]||'',reason:m?String(m.reason||''):'',status:m?String(m.status||''):'',lock:m&&String(m.reason||'').trim().toUpperCase()==='ORDERING: MEMO_PEMBATASAN_PO'?'ORDERING':'',qty:ix.qty<0?'':r[ix.qty]||'',exception:ix.exception<0?'None':r[ix.exception]||'None',check:m?'FOUND':'NOT FOUND'};
 });
-if(!results.length)throw Error('Tidak ada baris artikel yang memiliki PROD CD.');
-render();$('export').disabled=false;$('runStatus').textContent='Pemeriksaan selesai: '+results.length+' artikel. Template Request siap diunduh.';
+if(!added.length)throw Error('Tidak ada baris artikel yang memiliki PROD CD valid.');
+results=results.concat(added);
+render();$('export').disabled=false;$('runStatus').textContent='Ditambahkan '+added.length+' artikel. Total hasil: '+results.length+' artikel.';
 }catch(e){$('runStatus').textContent='Gagal: '+e.message}});
 function render(){const found=results.filter(x=>x.check==='FOUND').length,missing=results.length-found,blocked=results.filter(x=>x.check==='FOUND'&&String(x.reason||'').trim()!=='').length;$('total').textContent=results.length.toLocaleString('id-ID');$('found').textContent=found.toLocaleString('id-ID');$('notFound').textContent=missing.toLocaleString('id-ID');$('blocked').textContent=blocked.toLocaleString('id-ID');$('resultNote').textContent='FOUND '+found+' • NOT FOUND '+missing+' • ditemukan dengan REASON terisi';$('results').innerHTML=results.map(x=>'<tr><td>'+esc(x.storeCode)+'</td><td>'+esc(x.prod)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.div)+'</td><td>'+esc(x.cat)+'</td><td>'+esc(x.catnm)+'</td><td>'+esc(x.reason)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.qty)+'</td><td class="'+(x.check==='FOUND'?'found':'missing')+'">'+x.check+'</td></tr>').join('')||'<tr><td colspan="10">Tidak ada data.</td></tr>'}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('export').addEventListener('click',()=>{try{
+$('export').addEventListener('click',async()=>{try{
 if(!results.length)throw Error('Belum ada hasil pemeriksaan.');
+const wb=new ExcelJS.Workbook();wb.creator='DSH PO Mati Checker';wb.created=new Date();
+const ws=wb.addWorksheet('Request',{views:[{state:'frozen',ySplit:3}]});
+ws.columns=[{width:7.86},{width:10.29},{width:10.71},{width:5.71},{width:17.86},{width:11},{width:47.14},{width:5.71},{width:10.71},{width:16.86},{width:14.57}];
+ws.getCell('A1').value='Update';ws.getCell('B1').value=new Date();
+ws.getCell('B1').numFmt='m/d/yyyy';
 const headers=['STR CD','STR NM','DIV','CAT1','CAT NM','PROD CD','PROD NM','TYPE','LOCK','Requested PO qty (요청 PO 수량)','Exception type (예외유형)'];
-const aoa=[['Update',new Date()],[],headers,...results.map(x=>[x.storeCode,x.storeName,x.div,x.cat,x.catnm,x.prod,x.name,x.type,x.lock,x.qty,x.exception])];
-const ws=XLSX.utils.aoa_to_sheet(aoa);
-ws['!cols']=[{wch:12},{wch:18},{wch:18},{wch:12},{wch:25},{wch:16},{wch:42},{wch:12},{wch:14},{wch:24},{wch:24}];
-ws['!autofilter']={ref:'A3:K'+(3+results.length)};
-ws['!freeze']={xSplit:0,ySplit:3};
-const how=[['How to use / 작성 방법'],[],['1. Upload the article request file in PO Mati Checker.'],['2. Required columns: STR CD (store code), PROD CD (product code). Everything else is optional.'],['3. Requested PO qty: leave blank if not given.'],['4. Exception type: if not present in source file, it is set to None.'],['5. Header position is auto-detected. Keep the header names STR CD and PROD CD.'],['6. Article data is matched using STR CD + PROD CD against ARTICLE BLOCK master.'],['7. LOCK is filled with ORDERING only when REASON = ORDERING: MEMO_PEMBATASAN_PO.'],['8. Articles not found in master are still included; master-derived fields remain blank.']];
-const ws2=XLSX.utils.aoa_to_sheet(how);ws2['!cols']=[{wch:115}];
-const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Request');XLSX.utils.book_append_sheet(wb,ws2,'How to use');
-XLSX.writeFile(wb,'PO_Mati_Request_'+($('storeCode').value||'Store')+'.xlsx');
+ws.getRow(3).values=[, ...headers];ws.getRow(3).height=33.95;
+for(let c=1;c<=11;c++){const cell=ws.getCell(3,c);cell.font={name:'Arial',size:10,bold:false,color:{argb:'FF000000'}};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFD9D9D9'}};cell.alignment={horizontal:'center',vertical:'center',wrapText:true};cell.border={top:{style:'thin',color:{argb:'FFBFBFBF'}},bottom:{style:'thin',color:{argb:'FFBFBFBF'}},left:{style:'thin',color:{argb:'FFBFBFBF'}},right:{style:'thin',color:{argb:'FFBFBFBF'}}};}
+results.forEach((x,i)=>{const row=ws.getRow(i+4);row.values=[x.storeCode,x.storeName,x.div,x.cat,x.catnm,x.prod,x.name,x.type,x.lock,x.qty,x.exception];for(let c=1;c<=11;c++){const cell=row.getCell(c);cell.font={name:'Arial',size:10,color:{argb:'FF0000FF'}};cell.alignment={vertical:'center'};cell.border={bottom:{style:'hair',color:{argb:'FFD9D9D9'}}};if(c===1||c===6)cell.numFmt='@';if(c===10||c===11){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF99'}};cell.alignment={horizontal:'right',vertical:'center'};}}row.commit();});
+ws.autoFilter={from:'A3',to:'K'+(3+results.length)};
+const how=wb.addWorksheet('How to use');
+how.getColumn(1).width=115;
+const help=['How to use / 작성 방법','','1. Paste the Commercial request list from row 4 (rows 4-6 are examples: overwrite or delete them). / 4행부터 커머셜 요청 목록을 붙여넣음(4~6행은 예시, 덮어쓰거나 삭제).','2. Required columns: STR CD (store code), PROD CD (product code). Everything else is optional. / 필수: STR CD, PROD CD. 나머지는 선택.','3. Requested PO qty: leave blank if not given -> the tool only recommends a quantity. / 요청 PO 수량이 없으면 비워둠 -> 권고수량만 산출.','4. Exception type (dropdown): anything other than None goes to "Separate review" instead of auto-judgement. / 예외유형: None 이외를 고르면 자동판정 대신 "별도검토"로 분류.','5. Header position is auto-detected (row 3 here). Keep the header names STR CD and PROD CD. / 헤더 행은 자동 탐색. STR CD, PROD CD 헤더명은 유지.','6. Codes: STR CD 5 digits (06xxx = LSI, 04xxx = LMI), PROD CD 10 digits. Leading zeros are restored automatically. / 코드의 앞자리 0은 자동 복원됨.','Yellow cells = inputs the SCM team may fill in. / 노란 칸 = SCM 입력 가능 칸.'];
+help.forEach((v,i)=>{how.getCell(i+1,1).value=v;how.getCell(i+1,1).font={name:'Arial',size:10};});
+const buffer=await wb.xlsx.writeBuffer();const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='PO_Mati_Request_'+($('storeCode').value||'Store')+'.xlsx';link.click();URL.revokeObjectURL(url);
 }catch(e){$('runStatus').textContent='Gagal export: '+e.message}});
 openDb().then(async()=>{await loadMaster();if(!master.length)await refreshMasterFromSheet();}).catch(e=>$('masterStatus').textContent='IndexedDB tidak tersedia: '+e.message);
 })();
