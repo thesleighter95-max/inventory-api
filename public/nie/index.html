@@ -87,73 +87,63 @@ function withStartupTimeout(promise,ms,label){
 }
 async function loadAll(force){
   const firstLoad=!catalog.length;
-  let inventoryAvailable=inventory.length>1;
-  let inventoryFresh=false,nieFresh=false;
-  let cacheUsed=false;
   $("refresh").disabled=true;
   $("loadingRetry").hidden=true;
+  if(firstLoad){
+    $("initialLoading").hidden=false;
+    $("initialLoadingText").textContent="Mengambil data Inventory dan NIE. Halaman akan ditampilkan setelah keduanya siap...";
+    $("status").textContent="Memuat Inventory dan NIE...";
+  }else{
+    $("status").textContent="Memperbarui data Inventory dan NIE...";
+  }
+  $("status").classList.add("loading");
   try{
-    if(firstLoad){
-      $("initialLoading").hidden=false;
-      $("initialLoadingText").textContent="Menyiapkan katalog Inventory...";
-      $("status").textContent="Memeriksa cache Inventory dan NIE...";$("status").classList.add("loading");
-    }else{
-      $("status").textContent="Memperbarui data Inventory dan NIE...";$("status").classList.add("loading");
-    }
+    // Cache hanya disiapkan sebagai cadangan; tidak ditampilkan sebelum dua sumber terbaru siap.
     if(firstLoad){
       const cached=await readStartupCache();
-      if(cached&&cached.inventory){inventory=cached.inventory;inventoryAvailable=true;cacheUsed=true;}
-      if(cached&&cached.nieRows){nieRows=cached.nieRows;cacheUsed=true;}
-      if(inventoryAvailable){
-        mergeData();renderMaster();
-        $("initialLoading").hidden=true;
-        $("status").textContent="Katalog tampil dari cache; menyinkronkan data...";$("status").classList.add("loading");
-        $("status").style.color="#fbbf24";
-      }
+      if(cached&&cached.inventory)inventory=cached.inventory;
+      if(cached&&cached.nieRows)nieRows=cached.nieRows;
     }
-
-    // Inventory dan NIE disegarkan independen. NIE tidak menahan tampilan.
-    const inventoryTask=withStartupTimeout(fetchFreshInventory(),15000,"Inventory").then(()=>{
-      inventoryAvailable=true;inventoryFresh=true;mergeData();renderMaster();
-      if(firstLoad)$("initialLoading").hidden=true;
-      $("status").textContent=nieFresh?"Inventory dan NIE READY":"Inventory READY · NIE sedang disinkronkan...";$("status").classList.toggle("loading",!nieFresh);
-      $("status").style.color=nieFresh?"#34d399":"#fbbf24";
-      return true;
-    });
-    const nieTask=withStartupTimeout(fetchNieData(),15000,"NIE").then(()=>{
-      nieFresh=true;
-      if(inventoryAvailable){mergeData();renderMaster();$("status").textContent=inventoryFresh?"Inventory dan NIE READY":"NIE READY · Inventory memakai cache";$("status").classList.remove("loading");$("status").style.color=inventoryFresh?"#34d399":"#fbbf24";}
-      return true;
-    });
-    const results=await Promise.allSettled([inventoryTask,nieTask]);
-    const invFailed=results[0].status==="rejected",nieFailed=results[1].status==="rejected";
-    if(inventoryAvailable){
-      mergeData();renderMaster();$("initialLoading").hidden=true;
-      if(!invFailed&&!nieFailed){
-        $("status").textContent="READY · Inventory dan NIE berhasil disinkronkan";
-        $("status").style.color="#34d399";
-      }else{
-        const issues=[];
-        if(invFailed)issues.push("Inventory memakai cache/data terakhir");
-        if(nieFailed){const nieError=results[1].reason&&results[1].reason.message||"Penyebab tidak diketahui";issues.push("NIE gagal: "+nieError);}
-        $("status").textContent=(cacheUsed?"READY (CACHE) · ":"READY · ")+issues.join(" · ");
-        $("status").style.color="#fbbf24";
+    const results=await Promise.allSettled([
+      withStartupTimeout(fetchFreshInventory(),20000,"Inventory"),
+      withStartupTimeout(fetchNieData(),20000,"NIE")
+    ]);
+    const invFailed=results[0].status==="rejected";
+    const nieFailed=results[1].status==="rejected";
+    if(invFailed||nieFailed){
+      const errors=[];
+      if(invFailed)errors.push("Inventory: "+(results[0].reason?.message||"gagal dimuat"));
+      if(nieFailed)errors.push("NIE: "+(results[1].reason?.message||"gagal dimuat"));
+      $("status").textContent="Belum READY · "+errors.join(" · ");
+      $("status").style.color="#fbbf24";
+      if(firstLoad){
+        $("initialLoading").hidden=false;
+        $("initialLoadingText").textContent="Data belum lengkap. "+errors.join(" | ")+". Periksa koneksi lalu coba muat ulang.";
+        $("loadingRetry").hidden=false;
+        $("loadingRetry").textContent="Coba Muat Ulang";
       }
-      return !invFailed&&!nieFailed;
+      return false;
     }
-    const invError=results[0].reason&&results[0].reason.message||"Inventory belum tersedia";
-    $("status").textContent="Inventory belum siap: "+invError;
-    $("status").style.color="#ff8b8b";
-    $("initialLoading").hidden=false;
-    $("initialLoadingText").textContent="Data Inventory belum dapat dimuat. Data NIE tidak akan mengunci halaman, tetapi katalog membutuhkan Inventory.";
-    $("loadingRetry").hidden=false;
-    return false;
+    // Baru tampilkan katalog setelah Inventory dan NIE sama-sama berhasil disinkronkan.
+    mergeData();
+    renderMaster();
+    $("initialLoading").hidden=true;
+    $("status").textContent="READY · Inventory dan NIE berhasil disinkronkan";
+    $("status").style.color="#34d399";
+    return true;
   }catch(e){
-    $("status").textContent="Gagal memuat data: "+(e.message||e);
-    $("status").style.color="#ff8b8b";
-    if(firstLoad){$("initialLoadingText").textContent="Katalog Inventory belum tersedia. Periksa koneksi lalu coba lagi.";$("loadingRetry").hidden=false;}
+    $("status").textContent="Belum READY · "+(e.message||e);
+    $("status").style.color="#fbbf24";
+    if(firstLoad){
+      $("initialLoading").hidden=false;
+      $("initialLoadingText").textContent="Data belum berhasil dimuat: "+(e.message||e)+". Silakan coba lagi.";
+      $("loadingRetry").hidden=false;
+    }
     throw e;
-  }finally{$("status").classList.remove("loading");$("refresh").disabled=false;}
+  }finally{
+    $("status").classList.remove("loading");
+    $("refresh").disabled=false;
+  }
 }
 function statusNie(p){let n=p.nieData;if(!n||!String(n.nie||"").trim())return"belum";let d=dateVal(n.expNie);if(d&&d<new Date().toISOString().slice(0,10))return"expired";return"ada"}
 function show(p){selected=p;let n=p.nieData||{};original={nie:n.nie||"",expDate:dateVal(n.expDate),tglTerbit:dateVal(n.tglTerbit),expNie:dateVal(n.expNie),vendorCode:n.vendorCode||"",vendorName:n.vendorName||""};$("detail").hidden=false;$("name").textContent=p.name||"-";$("code").textContent="ProdCode: "+p.code;$("barcode").textContent=p.barcodes.join(" / ")||"-";$("stock").textContent=p.stock||"0";$("category").textContent=p.category||"-";$("productStatus").textContent=p.status||"-";$("nieStatus").textContent=statusNie(p)==="ada"?"Sudah Ada NIE":statusNie(p)==="expired"?"NIE Kedaluwarsa":"Belum Ada NIE";$("nieStatus").className="pill "+(statusNie(p)==="ada"?"good":"warn");["nie","expDate","tglTerbit","expNie","vendorCode","vendorName"].forEach(k=>$(k).value=original[k]);msg("");}
