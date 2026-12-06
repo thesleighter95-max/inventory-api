@@ -20,6 +20,7 @@
 <script>
 const API_URL="https://script.google.com/macros/s/AKfycbyCGr0dFCKJd4Q6-uFYW5Do_AAWTqL85fofwyvVAXZCkGODBSCBt8cRZ_LVk7ZA3zv0/exec";
 const INVENTORY_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vQDjvI11W1lTv4vSQ-u1kjKVKjLyp0yozo0SgAfHc_3eQbV2oHmMxz-9ZVu0zBycgzTdn_rSRCPGRm1/pub?gid=0&single=true&output=csv";
+const NIE_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vR8izhq3Pav2EnzD7tAWBpkBcPpyzMQVkzNBHDc8Ci77xvJ1pL-NkPQLBGB8tnQ-zFlvgEFjNU3C/pub?output=csv";
 const $=id=>document.getElementById(id);let inventory=[],nieRows=[],catalog=[],selected=null,original=null,sessionItems=[],scanLogRows=[],scanLogLoaded=false;
 let saveToastTimer=null;function toast(t,c){let el=$("saveToast");el.textContent=t||"";el.className=c||"";el.hidden=!t;if(saveToastTimer)clearTimeout(saveToastTimer);if(c!=="pending"&&t)saveToastTimer=setTimeout(()=>{el.hidden=true},4500)}function msg(t,c){$("msg").textContent=t||"";$("msg").className=c||""}
 function dateVal(v){if(!v)return"";let s=String(v);if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;let d=new Date(v);return isNaN(d)?"":d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -43,7 +44,39 @@ async function readStartupCache(){
 }
 async function saveNieCache(rows){let h=await openNieCache("readwrite");if(!h)return;return new Promise(resolve=>{let q=h.store.put({rows,savedAt:Date.now()},"nie_latest");q.onsuccess=()=>{h.db.close();resolve()};q.onerror=()=>{h.db.close();resolve()}})}
 async function fetchFreshInventory(){let r=await fetch(INVENTORY_URL+(INVENTORY_URL.includes("?")?"&":"?")+"_ts="+Date.now(),{cache:"no-store"});if(!r.ok)throw Error("Gagal membaca Inventory (HTTP "+r.status+")");let rows=parseCSV(await r.text());if(rows.length<2)throw Error("Data Inventory kosong atau format CSV tidak sesuai.");inventory=rows}
-async function fetchNieData(){let j=await api("list",{});if(!Array.isArray(j.results))throw Error("Respons API list tidak memiliki results berbentuk array.");nieRows=j.results;await saveNieCache(nieRows)}
+function normHeader(v){return String(v||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]/g,"")}
+function csvColumn(headers,names){const wanted=names.map(normHeader);return headers.findIndex(h=>wanted.includes(normHeader(h)))}
+async function fetchNieData(){
+  const url=NIE_CSV_URL+(NIE_CSV_URL.includes("?")?"&":"?")+"_ts="+Date.now();
+  const response=await fetch(url,{cache:"no-store"});
+  if(!response.ok)throw Error("Gagal membaca CSV NIE (HTTP "+response.status+")");
+  const rows=parseCSV(await response.text());
+  if(rows.length<2)throw Error("CSV NIE kosong atau belum berisi data.");
+  let headerIndex=rows.findIndex((r,i)=>i<10&&csvColumn(r,["code","prodcode","productcode"])>=0&&csvColumn(r,["nie"])>=0);
+  if(headerIndex<0)throw Error("Header CSV NIE tidak dikenali. Pastikan ada kolom code dan NIE.");
+  const headers=rows[headerIndex];
+  const ix={
+    code:csvColumn(headers,["code","prodcode","productcode"]),
+    nie:csvColumn(headers,["nie"]),
+    expDate:csvColumn(headers,["exp date","expdate"]),
+    tglTerbit:csvColumn(headers,["tgl terbit nie","tanggal terbit nie","tglterbit"]),
+    expNie:csvColumn(headers,["exp nie","expnie"]),
+    vendorCode:csvColumn(headers,["cd vendor","kode vendor","vendorcode"]),
+    vendorName:csvColumn(headers,["nama vendor","vendor name","vendorname"])
+  };
+  if(ix.code<0||ix.nie<0)throw Error("Kolom wajib code/NIE tidak ditemukan pada CSV NIE.");
+  nieRows=rows.slice(headerIndex+1).map((r,i)=>({
+    code:String(r[ix.code]||"").trim(),
+    nie:String(r[ix.nie]||"").trim(),
+    expDate:ix.expDate<0?"":String(r[ix.expDate]||"").trim(),
+    tglTerbit:ix.tglTerbit<0?"":String(r[ix.tglTerbit]||"").trim(),
+    expNie:ix.expNie<0?"":String(r[ix.expNie]||"").trim(),
+    vendorCode:ix.vendorCode<0?"":String(r[ix.vendorCode]||"").trim(),
+    vendorName:ix.vendorName<0?"":String(r[ix.vendorName]||"").trim(),
+    row:headerIndex+i+2
+  })).filter(x=>x.code);
+  await saveNieCache(nieRows);
+}
 async function refreshSourcesInBackground(){let results=await Promise.allSettled([fetchFreshInventory(),fetchNieData()]);let failed=results.filter(x=>x.status==="rejected");if(!failed.length){mergeData();renderMaster();$("status").style.color="";return true}let message=failed.map(x=>x.reason&&x.reason.message||"Gagal sinkron").join(" • ");$("status").textContent="Data cache ditampilkan; sinkronisasi tertunda: "+message;$("status").style.color="#fbbf24";return false}
 function withStartupTimeout(promise,ms,label){
   let timer;
