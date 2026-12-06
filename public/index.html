@@ -4079,15 +4079,27 @@ var lastFoundItem=null;window._multiItems=[];submitCount=0;submitSessionLog=[];i
    ===================================================== */
 var SESSION_KEY="inv_sess_v1";
 var DSH_IS_ANDROID_APP=!!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform());
-/* APK ONLY: sembunyikan tombol Export; versi web tidak terpengaruh. */
+/* APK ONLY: sembunyikan seluruh kontrol export di APK, web tetap normal. */
 (function(){
-  if(!DSH_IS_ANDROID_APP)return;
+  function isNativeApp(){
+    try{
+      return !!(window.Capacitor&&(
+        (typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform())||
+        (typeof window.Capacitor.getPlatform==="function"&&window.Capacitor.getPlatform()!=="web")
+      ));
+    }catch(e){return false;}
+  }
   function hideExportButtons(root){
+    if(!isNativeApp())return;
     try{
       (root||document).querySelectorAll("button,[role='button'],input[type='button'],input[type='submit']").forEach(function(el){
         var label=((el.innerText||el.textContent||"")+" "+(el.getAttribute("aria-label")||"")+" "+(el.getAttribute("title")||"")).trim();
-        var action=(el.getAttribute("onclick")||"");
-        if(/\bexport\b/i.test(label)||/\bexport\b/i.test(action)){
+        var action=el.getAttribute("onclick")||"";
+        var id=el.id||"";
+        var isExport=/export/i.test(label)||/export|fbShowExcelModal|fbShowPptModal/i.test(action)||
+          /^(fbExportBtn|fbExportPptBtn|fbExportDoBtn)$/i.test(id)||
+          el.hasAttribute("data-export-table");
+        if(isExport){
           el.style.setProperty("display","none","important");
           el.setAttribute("data-apk-export-hidden","1");
         }
@@ -4099,6 +4111,13 @@ var DSH_IS_ANDROID_APP=!!(window.Capacitor&&typeof window.Capacitor.isNativePlat
     if(window.MutationObserver){
       new MutationObserver(function(){hideExportButtons(document);}).observe(document.documentElement,{childList:true,subtree:true});
     }
+    /* Capacitor bridge kadang siap setelah DOM; cek ulang saat bridge siap. */
+    var attempts=0;
+    var retry=setInterval(function(){
+      hideExportButtons(document);
+      attempts++;
+      if(attempts>=20)clearInterval(retry);
+    },250);
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
