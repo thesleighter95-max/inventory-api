@@ -30,54 +30,93 @@ async function api(action,p={}){let token=await getToken(),r=await fetch(API_URL
 function groupInventory(rows){let m=new Map();for(let i=2;i<rows.length;i++){let r=rows[i],code=String(r[0]||"").trim();if(!code)continue;let p=m.get(code);if(!p){p={code,name:r[2]||"",stock:r[4]||"0",status:r[6]||"",category:r[7]||"",barcodes:[],nie:null};m.set(code,p)}let b=String(r[1]||"").trim();if(b&&!p.barcodes.includes(b))p.barcodes.push(b)}return [...m.values()]}
 function mergeData(){let n=new Map();nieRows.forEach(x=>{let k=String(x.code||"").trim();if(k&&!n.has(k))n.set(k,x)});catalog=groupInventory(inventory).map(p=>({...p,nieData:n.get(p.code)||null}));$("status").textContent="Data siap"}
 function openNieCache(mode){return new Promise(resolve=>{try{if(!window.indexedDB)return resolve(null);let req=indexedDB.open("mini-mataram-inventory-cache",1);req.onsuccess=e=>{let db=e.target.result;try{let tx=db.transaction("snapshots",mode),store=tx.objectStore("snapshots");resolve({db,store})}catch(err){db.close();resolve(null)}};req.onerror=()=>resolve(null)}catch(e){resolve(null)}})}
-async function readStartupCache(){let h=await openNieCache("readonly");if(!h)return null;return new Promise(resolve=>{let a=h.store.get("latest"),b=h.store.get("nie_latest");let done=()=>{if(a.readyState==="done"&&b.readyState==="done"){let iv=a.result&&a.result.rows, nv=b.result&&b.result.rows;h.db.close();resolve(Array.isArray(iv)&&iv.length>1&&Array.isArray(nv)?{inventory:iv,nieRows:nv}:null)}};a.onsuccess=done;a.onerror=()=>{h.db.close();resolve(null)};b.onsuccess=done;b.onerror=()=>{h.db.close();resolve(null)}})}
+async function readStartupCache(){
+  let h=await openNieCache("readonly");if(!h)return null;
+  return new Promise(resolve=>{
+    let a=h.store.get("latest"),b=h.store.get("nie_latest"),doneA=false,doneB=false,iv=null,nv=null;
+    const finish=()=>{if(!doneA||!doneB)return;h.db.close();resolve({inventory:Array.isArray(iv)&&iv.length>1?iv:null,nieRows:Array.isArray(nv)?nv:null})};
+    a.onsuccess=()=>{iv=a.result&&a.result.rows;doneA=true;finish()};
+    a.onerror=()=>{doneA=true;finish()};
+    b.onsuccess=()=>{nv=b.result&&b.result.rows;doneB=true;finish()};
+    b.onerror=()=>{doneB=true;finish()};
+  });
+}
 async function saveNieCache(rows){let h=await openNieCache("readwrite");if(!h)return;return new Promise(resolve=>{let q=h.store.put({rows,savedAt:Date.now()},"nie_latest");q.onsuccess=()=>{h.db.close();resolve()};q.onerror=()=>{h.db.close();resolve()}})}
 async function fetchFreshInventory(){let r=await fetch(INVENTORY_URL+(INVENTORY_URL.includes("?")?"&":"?")+"_ts="+Date.now(),{cache:"no-store"});if(!r.ok)throw Error("Gagal membaca Inventory (HTTP "+r.status+")");let rows=parseCSV(await r.text());if(rows.length<2)throw Error("Data Inventory kosong atau format CSV tidak sesuai.");inventory=rows}
 async function fetchNieData(){let j=await api("list",{});if(!Array.isArray(j.results))throw Error("Respons API list tidak memiliki results berbentuk array.");nieRows=j.results;await saveNieCache(nieRows)}
 async function refreshSourcesInBackground(){let results=await Promise.allSettled([fetchFreshInventory(),fetchNieData()]);let failed=results.filter(x=>x.status==="rejected");if(!failed.length){mergeData();renderMaster();$("status").style.color="";return true}let message=failed.map(x=>x.reason&&x.reason.message||"Gagal sinkron").join(" • ");$("status").textContent="Data cache ditampilkan; sinkronisasi tertunda: "+message;$("status").style.color="#fbbf24";return false}
+function withStartupTimeout(promise,ms,label){
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timeout")),ms)})
+  ]).finally(()=>clearTimeout(timer));
+}
 async function loadAll(force){
   const firstLoad=!catalog.length;
+  let inventoryAvailable=inventory.length>1;
+  let cacheUsed=false;
   $("refresh").disabled=true;
   $("loadingRetry").hidden=true;
   try{
     if(firstLoad){
       $("initialLoading").hidden=false;
-      $("initialLoadingText").textContent="Memuat Inventory dan data NIE secara bersamaan. Halaman akan dibuka setelah keduanya siap...";
-      $("status").textContent="Menunggu Inventory dan NIE...";
+      $("initialLoadingText").textContent="Menyiapkan katalog Inventory...";
+      $("status").textContent="Memeriksa cache Inventory dan NIE...";
     }else{
-      $("status").textContent="Memperbarui Inventory dan data NIE secara bersamaan...";
+      $("status").textContent="Memperbarui data Inventory dan NIE...";
     }
-    // Kedua sumber harus berhasil sebelum katalog dinyatakan siap.
-    const results=await Promise.allSettled([fetchFreshInventory(),fetchNieData()]);
-    const failed=results.filter(x=>x.status==="rejected");
-    if(failed.length){
-      const message=failed.map(x=>x.reason&&x.reason.message||"Gagal sinkron").join(" • ");
-      if(firstLoad){
-        $("initialLoadingText").textContent="Inventory dan NIE belum sama-sama siap. "+message;
-        $("loadingRetry").hidden=false;
-        $("status").textContent="Menunggu data lengkap...";
-      }else{
-        $("status").textContent="Sinkronisasi gagal: "+message;
+    if(firstLoad){
+      const cached=await readStartupCache();
+      if(cached&&cached.inventory){inventory=cached.inventory;inventoryAvailable=true;cacheUsed=true;}
+      if(cached&&cached.nieRows){nieRows=cached.nieRows;cacheUsed=true;}
+      if(inventoryAvailable){
+        mergeData();renderMaster();
+        $("initialLoading").hidden=true;
+        $("status").textContent="Katalog tampil dari cache; memeriksa pembaruan...";
         $("status").style.color="#fbbf24";
       }
-      return false;
     }
-    mergeData();
-    renderMaster();
-    $("status").style.color="";
-    $("initialLoading").hidden=true;
-    return true;
+
+    // Inventory dan NIE disegarkan independen. NIE tidak menahan tampilan.
+    const inventoryTask=withStartupTimeout(fetchFreshInventory(),15000,"Inventory").then(()=>{
+      inventoryAvailable=true;mergeData();renderMaster();
+      if(firstLoad)$("initialLoading").hidden=true;
+      return true;
+    });
+    const nieTask=withStartupTimeout(fetchNieData(),15000,"NIE").then(()=>{
+      if(inventoryAvailable){mergeData();renderMaster();}
+      return true;
+    });
+    const results=await Promise.allSettled([inventoryTask,nieTask]);
+    const invFailed=results[0].status==="rejected",nieFailed=results[1].status==="rejected";
+    if(inventoryAvailable){
+      mergeData();renderMaster();$("initialLoading").hidden=true;
+      if(!invFailed&&!nieFailed){
+        $("status").textContent="READY · Inventory dan NIE berhasil disinkronkan";
+        $("status").style.color="#34d399";
+      }else{
+        const issues=[];
+        if(invFailed)issues.push("Inventory memakai cache/data terakhir");
+        if(nieFailed)issues.push("NIE belum berhasil disinkronkan");
+        $("status").textContent=(cacheUsed?"READY (CACHE) · ":"READY · ")+issues.join(" · ");
+        $("status").style.color="#fbbf24";
+      }
+      return !invFailed&&!nieFailed;
+    }
+    const invError=results[0].reason&&results[0].reason.message||"Inventory belum tersedia";
+    $("status").textContent="Inventory belum siap: "+invError;
+    $("status").style.color="#ff8b8b";
+    $("initialLoading").hidden=false;
+    $("initialLoadingText").textContent="Data Inventory belum dapat dimuat. Data NIE tidak akan mengunci halaman, tetapi katalog membutuhkan Inventory.";
+    $("loadingRetry").hidden=false;
+    return false;
   }catch(e){
     $("status").textContent="Gagal memuat data: "+(e.message||e);
     $("status").style.color="#ff8b8b";
-    if(firstLoad){
-      $("initialLoadingText").textContent="Data Inventory dan NIE belum berhasil dimuat. Periksa koneksi lalu coba lagi.";
-      $("loadingRetry").hidden=false;
-    }
+    if(firstLoad){$("initialLoadingText").textContent="Katalog Inventory belum tersedia. Periksa koneksi lalu coba lagi.";$("loadingRetry").hidden=false;}
     throw e;
-  }finally{
-    $("refresh").disabled=false;
-  }
+  }finally{$("refresh").disabled=false;}
 }
 function statusNie(p){let n=p.nieData;if(!n||!String(n.nie||"").trim())return"belum";let d=dateVal(n.expNie);if(d&&d<new Date().toISOString().slice(0,10))return"expired";return"ada"}
 function show(p){selected=p;let n=p.nieData||{};original={nie:n.nie||"",expDate:dateVal(n.expDate),tglTerbit:dateVal(n.tglTerbit),expNie:dateVal(n.expNie),vendorCode:n.vendorCode||"",vendorName:n.vendorName||""};$("detail").hidden=false;$("name").textContent=p.name||"-";$("code").textContent="ProdCode: "+p.code;$("barcode").textContent=p.barcodes.join(" / ")||"-";$("stock").textContent=p.stock||"0";$("category").textContent=p.category||"-";$("productStatus").textContent=p.status||"-";$("nieStatus").textContent=statusNie(p)==="ada"?"Sudah Ada NIE":statusNie(p)==="expired"?"NIE Kedaluwarsa":"Belum Ada NIE";$("nieStatus").className="pill "+(statusNie(p)==="ada"?"good":"warn");["nie","expDate","tglTerbit","expNie","vendorCode","vendorName"].forEach(k=>$(k).value=original[k]);msg("");}
