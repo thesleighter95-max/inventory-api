@@ -8165,63 +8165,42 @@ function absensiGetSelectedDate(){
   return now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
 }
 
-function absensiDateLocalString(date){
-  return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
-}
-
-function absensiFetchSummaryDate(date){
-  var controller=new AbortController();
-  var timeout=setTimeout(function(){controller.abort();},20000);
-  return fetch(ABSENSI_GAS_URL+'?action=getSummary&date='+encodeURIComponent(date),{signal:controller.signal})
-    .then(function(r){
-      if(!r.ok)throw new Error('HTTP '+r.status);
-      return r.json();
-    })
-    .then(function(j){
-      if(!j||j.success!==true)throw new Error((j&&j.message)||'Respons spreadsheet tidak valid');
-      return Array.isArray(j.records)?j.records:[];
-    })
-    .catch(function(e){
-      if(e&&e.name==='AbortError')throw new Error('Waktu tunggu habis saat membaca '+date);
-      throw e;
-    })
-    .finally(function(){clearTimeout(timeout);});
-}
-
 function absensiLoadSummary(){
   var date=absensiGetSelectedDate();
   var btn=$('absensiSummaryLoadBtn');
   if(btn){btn.disabled=true;btn.textContent='Loading...';}
   var tableDiv=$('absensiSummaryTable');
   if(tableDiv)tableDiv.innerHTML='<div style="text-align:center;padding:18px;color:#445577;font-family:monospace;font-size:11px;">Memuat data dari spreadsheet...</div>';
-  window._absensiSummaryData=null;
-  window._absensiSummaryDate=null;
-  window._absensiSummaryIncomplete=false;
-  absensiFetchSummaryDate(date)
-    .then(function(records){
-      var summary=records.map(function(r){
-        return {
-          employeeId:r.employeeId||'',
-          employeeName:r.employeeName||'(Tidak Terdaftar)',
-          division:r.division||'',
-          firstIn:normalizeTimeStr(r.firstIn)||'-',
-          lastOut:normalizeTimeStr(r.lastOut)||'-',
-          totalOnDuty:r.totalOnDuty||0,
-          totalOffDuty:r.totalOffDuty||0,
-          scanCount:r.scanCount||0,
-          status:(r.lastStatus==='In'||r.lastStatus==='Out')?'Hadir':'Tidak Hadir',
-          records:Array.isArray(r.records)?r.records:[]
-        };
-      });
-      renderAbsensiSummaryTable(summary,date);
-    })
-    .catch(function(e){
-      if(tableDiv)tableDiv.innerHTML='<div style="text-align:center;padding:18px;color:#ff6644;font-family:monospace;font-size:11px;">Gagal memuat '+date+': '+e.message+'. Silakan coba lagi.</div>';
-      showToast('Rekap absensi gagal dimuat: '+e.message,'error');
-    })
-    .finally(function(){
-      if(btn){btn.disabled=false;btn.textContent='Tampilkan';}
+  // Langsung ke GAS getSummary — tidak melalui server
+  fetch(ABSENSI_GAS_URL+'?action=getSummary&date='+date)
+  .then(function(r){return r.json();})
+  .then(function(j){
+    if(btn){btn.disabled=false;btn.textContent='Tampilkan';}
+    if(!j.success){
+      if(tableDiv)tableDiv.innerHTML='<div style="text-align:center;padding:18px;color:#ff6644;font-family:monospace;font-size:11px;">'+(j.message||'Gagal memuat')+'</div>';
+      return;
+    }
+    // Map GAS records ke format renderAbsensiSummaryTable
+    var records=j.records||[];
+    var summary=records.map(function(r){
+      return {
+        employeeId:r.employeeId,
+        employeeName:r.employeeName,
+        division:r.division||'',
+        firstIn:normalizeTimeStr(r.firstIn)||'-',
+        lastOut:normalizeTimeStr(r.lastOut)||'-',
+        totalOnDuty:r.totalOnDuty||0,
+        totalOffDuty:r.totalOffDuty||0,
+        scanCount:r.scanCount||0,
+        status:(r.lastStatus==='In'||r.lastStatus==='Out')?'Hadir':'Tidak Hadir'
+      };
     });
+    renderAbsensiSummaryTable(summary, date);
+  })
+  .catch(function(e){
+    if(btn){btn.disabled=false;btn.textContent='Tampilkan';}
+    if(tableDiv)tableDiv.innerHTML='<div style="text-align:center;padding:18px;color:#ff6644;font-family:monospace;font-size:11px;">Error: '+e.message+'</div>';
+  });
 }
 
 function absensiSetView(mode){
@@ -8441,7 +8420,6 @@ function absensiExportXLSX(){
 }
 
 function absensiSaveAllToSheet(silent){
-  if(window._absensiSummaryIncomplete){if(!silent)showToast('Data belum lengkap. Simpan dibatalkan agar sheet tidak berisi rekap parsial.','error');return;}
   var summary=window._absensiSummaryData;
   var dateRange=window._absensiSummaryDate;
   if(!summary||!summary.length){if(!silent)showToast('Tampilkan data semua tanggal dulu','error');return;}
@@ -8539,8 +8517,8 @@ function absensiSwitchTab(mode){
     if(totalStat)totalStat.textContent='';
     // Set default range: 7 hari terakhir
     var now=new Date();
-    var sampai=absensiDateLocalString(now);
-    var awal=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6);\n    var dari=absensiDateLocalString(awal);
+    var sampai=now.toISOString().slice(0,10);
+    var dari=new Date(now-6*86400000).toISOString().slice(0,10);
     var inpD=document.getElementById('absensiAllDari');
     var inpS=document.getElementById('absensiAllSampai');
     if(inpD&&!inpD.value)inpD.value=dari;
@@ -8554,137 +8532,105 @@ function absensiLoadAllDates(){
   var sampai=document.getElementById('absensiAllSampai').value;
   if(!dari||!sampai){showToast('Pilih rentang tanggal terlebih dahulu','error');return;}
   if(dari>sampai){showToast('Tanggal awal harus sebelum atau sama dengan tanggal akhir','error');return;}
-
-  // Bangun rentang tanggal menggunakan kalender lokal agar tidak bergeser karena UTC/WITA.
-  var startParts=dari.split('-').map(Number),endParts=sampai.split('-').map(Number);
-  var cur=new Date(startParts[0],startParts[1]-1,startParts[2]);
-  var end=new Date(endParts[0],endParts[1]-1,endParts[2]);
+  // Hitung jumlah hari
   var dates=[];
+  var cur=new Date(dari+'T00:00:00');
+  var end=new Date(sampai+'T00:00:00');
   while(cur<=end){
-    dates.push(absensiDateLocalString(cur));
+    dates.push(cur.toISOString().slice(0,10));
     cur.setDate(cur.getDate()+1);
   }
   if(dates.length>60){showToast('Maksimal 60 hari sekaligus','error');return;}
-
   var tableDiv=$('absensiSummaryTable');
   var totalStat=$('absensiSummaryTotal');
   var btn=document.getElementById('absensiAllLoadBtn');
   if(btn){btn.disabled=true;btn.textContent='Memuat '+dates.length+' hari...';}
-  if(tableDiv)tableDiv.innerHTML='<div style="text-align:center;padding:18px;color:#445577;font-family:monospace;font-size:11px;">Memuat '+dates.length+' tanggal (maksimal 3 permintaan bersamaan)...</div>';
+  if(tableDiv)tableDiv.innerHTML='<div style="text-align:center;padding:18px;color:#445577;font-family:monospace;font-size:11px;">Memuat data '+dates.length+' tanggal, harap tunggu...</div>';
   if(totalStat)totalStat.textContent='';
-  window._absensiSummaryData=null;
-  window._absensiSummaryDate=null;
-  window._absensiSummaryIncomplete=false;
-
-  var results=new Array(dates.length);
-  var failures=[];
-  var nextIndex=0;
-  function worker(){
-    if(nextIndex>=dates.length)return Promise.resolve();
-    var index=nextIndex++;
-    var date=dates[index];
-    return absensiFetchSummaryDate(date)
-      .then(function(records){results[index]={date:date,records:records};})
-      .catch(function(e){failures.push({date:date,message:e.message||'Gagal membaca data'});results[index]={date:date,records:[]};})
-      .then(worker);
-  }
-  var workerCount=Math.min(3,dates.length);
-  Promise.all(Array.from({length:workerCount},function(){return worker();}))
-    .then(function(){
-      var withData=results.filter(function(r){return r&&r.records&&r.records.length>0;});
-      if(!withData.length){
-        var message=failures.length
-          ?'Gagal membaca '+failures.length+' dari '+dates.length+' tanggal. '+failures.slice(0,4).map(function(x){return x.date+': '+x.message;}).join(' | ')
-          :'Tidak ada data absensi di rentang ini';
-        if(tableDiv)tableDiv.innerHTML='<div style="text-align:center;padding:18px;color:#ff6644;font-family:monospace;font-size:11px;">'+message+'</div>';
-        if(failures.length)showToast('Sebagian/seluruh data gagal dibaca. Periksa koneksi lalu coba lagi.','error');
-        return;
-      }
-
-      var allSummary=[];
-      withData.forEach(function(res){
-        res.records.forEach(function(r){
-          allSummary.push({
-            date:res.date,
-            employeeId:r.employeeId||'',
-            employeeName:r.employeeName||'(Tidak Terdaftar)',
-            division:r.division||'',
-            firstIn:normalizeTimeStr(r.firstIn)||'-',
-            lastOut:normalizeTimeStr(r.lastOut)||'-',
-            totalOnDuty:r.totalOnDuty||0,
-            totalOffDuty:r.totalOffDuty||0,
-            scanCount:r.scanCount||0,
-            status:(r.lastStatus==='In'||r.lastStatus==='Out')?'Hadir':'Tidak Hadir'
-          });
+  Promise.all(dates.map(function(date){
+    return fetch(ABSENSI_GAS_URL+'?action=getSummary&date='+date)
+      .then(function(r){return r.json();})
+      .then(function(j){return{date:date,records:j.success?(j.records||[]):[]};})
+      .catch(function(){return{date:date,records:[]};});
+  })).then(function(results){
+    if(btn){btn.disabled=false;btn.textContent='Tampilkan Semua';}
+    var withData=results.filter(function(r){return r.records.length>0;});
+    if(!withData.length){
+      if(tableDiv)tableDiv.innerHTML='<div style="text-align:center;padding:18px;color:#445577;font-family:monospace;font-size:11px;">Tidak ada data absensi di rentang ini</div>';
+      return;
+    }
+    var allSummary=[];
+    withData.forEach(function(res){
+      res.records.forEach(function(r){
+        allSummary.push({
+          date:res.date,
+          employeeId:r.employeeId||'',
+          employeeName:r.employeeName||'(Tidak Terdaftar)',
+          division:r.division||'',
+          firstIn:normalizeTimeStr(r.firstIn)||'-',
+          lastOut:normalizeTimeStr(r.lastOut)||'-',
+          totalOnDuty:r.totalOnDuty||0,
+          totalOffDuty:r.totalOffDuty||0,
+          scanCount:r.scanCount||0,
+          status:(r.lastStatus==='In'||r.lastStatus==='Out')?'Hadir':'Tidak Hadir'
         });
       });
-      window._absensiSummaryData=allSummary;
-      window._absensiSummaryDate=dari+'_s_'+sampai;
-      window._absensiSummaryIncomplete=failures.length>0;
-
-      var totalHadir=allSummary.filter(function(r){return r.status==='Hadir';}).length;
-      var nameMap={};
-      allSummary.forEach(function(r){
-        var k=r.employeeName;
-        if(!nameMap[k])nameMap[k]={division:r.division,rows:[]};
-        nameMap[k].rows.push(r);
-      });
-      var names=Object.keys(nameMap).sort();
-      if(totalStat){
-        totalStat.textContent=withData.length+' hari dengan data | '+names.length+' karyawan | Hadir: '+totalHadir+' record'
-          +(failures.length?' | PERINGATAN: '+failures.length+' tanggal gagal dimuat':' | Semua tanggal berhasil dibaca');
-      }
-      var h='<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-family:monospace;font-size:11px;min-width:680px;">'
-        +'<thead><tr style="background:#0d0d22;position:sticky;top:0;z-index:1;">'
-        +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:center;white-space:nowrap;">Tanggal</th>'
-        +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;white-space:nowrap;">Nama</th>'
-        +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;white-space:nowrap;">Divisi</th>'
-        +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:center;white-space:nowrap;">Jam Masuk</th>'
-        +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:center;white-space:nowrap;">Jam Keluar</th>'
-        +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:right;white-space:nowrap;">On Duty</th>'
-        +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:right;white-space:nowrap;">Off Duty</th>'
-        +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:center;white-space:nowrap;">Scan</th>'
-        +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:center;white-space:nowrap;">Status</th>'
-        +'</tr></thead><tbody>';
-      names.forEach(function(name){
-        var emp=nameMap[name];
-        emp.rows.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;}).forEach(function(r,idx){
-          var sc=r.status==='Hadir'?'#00ff88':'#ff6644';
-          h+='<tr style="background:'+(idx%2===0?'#080818':'#0d0d1e')+';">'
-            +'<td style="padding:6px 8px;border:1px solid #12122a;color:#6aaaff;text-align:center;font-size:10px;white-space:nowrap;">'+r.date+'</td>'
-            +'<td style="padding:6px 8px;border:1px solid #12122a;color:#cce4ff;font-weight:600;">'+r.employeeName+'</td>'
-            +'<td style="padding:6px 8px;border:1px solid #12122a;color:#8899bb;">'+r.division+'</td>'
-            +'<td style="padding:6px 8px;border:1px solid #12122a;color:#88ddff;text-align:center;">'+r.firstIn+'</td>'
-            +'<td style="padding:6px 8px;border:1px solid #12122a;color:#ffcc88;text-align:center;">'+r.lastOut+'</td>'
-            +'<td style="padding:6px 8px;border:1px solid #12122a;color:#aaddff;text-align:right;">'+absensiFormatDuration(r.totalOnDuty)+'</td>'
-            +'<td style="padding:6px 8px;border:1px solid #12122a;color:#ffaacc;text-align:right;">'+absensiFormatDuration(r.totalOffDuty)+'</td>'
-            +'<td style="padding:6px 8px;border:1px solid #12122a;color:#99bbff;text-align:center;">'+r.scanCount+'</td>'
-            +'<td style="padding:6px 8px;border:1px solid #12122a;text-align:center;font-weight:700;color:'+sc+';">'+r.status+'</td>'
-            +'</tr>';
-        });
-      });
-      h+='</tbody></table></div>';
-      if(failures.length){
-        h+='<div style="margin-top:8px;padding:9px 11px;border:1px solid #7a4a24;border-radius:7px;background:#211408;color:#ffbd75;font:11px monospace;">'
-          +'Data belum lengkap: '+failures.length+' tanggal gagal dimuat. Download Excel dan Simpan ke Sheet dinonaktifkan sampai semua tanggal berhasil dimuat. '
-          +failures.map(function(x){return x.date;}).join(', ')+'</div>';
-        showToast(failures.length+' tanggal gagal dimuat. Jalankan ulang setelah koneksi stabil.','error');
-      }
-      if(tableDiv)tableDiv.innerHTML=h;
-      if(!failures.length)setTimeout(function(){absensiSaveAllToSheet(true);},300);
-    })
-    .catch(function(e){
-      if(tableDiv)tableDiv.innerHTML='<div style="text-align:center;padding:18px;color:#ff6644;font-family:monospace;font-size:11px;">Error: '+e.message+'</div>';
-      showToast('Gagal memproses rekap: '+e.message,'error');
-    })
-    .finally(function(){
-      if(btn){btn.disabled=false;btn.textContent='Tampilkan Semua';}
     });
+    window._absensiSummaryData=allSummary;
+    window._absensiSummaryDate=dari+'_s_'+sampai;
+    var totalHadir=allSummary.filter(function(r){return r.status==='Hadir';}).length;
+    // Kelompokkan per nama, urutkan tanggal di dalam
+    var nameMap={};
+    allSummary.forEach(function(r){
+      var k=r.employeeName;
+      if(!nameMap[k])nameMap[k]={division:r.division,rows:[]};
+      nameMap[k].rows.push(r);
+    });
+    var names=Object.keys(nameMap).sort();
+    var totalKaryawan=names.length;
+    if(totalStat)totalStat.textContent=withData.length+' hari dengan data | '+totalKaryawan+' karyawan | Hadir: '+totalHadir+' record';
+    var h='<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-family:monospace;font-size:11px;min-width:680px;">'
+      +'<thead><tr style="background:#0d0d22;position:sticky;top:0;z-index:1;">'
+      +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:center;white-space:nowrap;">Tanggal</th>'
+      +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;white-space:nowrap;">Nama</th>'
+      +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;white-space:nowrap;">Divisi</th>'
+      +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:center;white-space:nowrap;">Jam Masuk</th>'
+      +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:center;white-space:nowrap;">Jam Keluar</th>'
+      +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:right;white-space:nowrap;">On Duty</th>'
+      +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:right;white-space:nowrap;">Off Duty</th>'
+      +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:center;white-space:nowrap;">Scan</th>'
+      +'<th style="padding:7px 8px;color:#6688bb;border:1px solid #1a2a4a;text-align:center;white-space:nowrap;">Status</th>'
+      +'</tr></thead><tbody>';
+    names.forEach(function(name){
+      var emp=nameMap[name];
+      var rows=emp.rows.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
+      rows.forEach(function(r,idx){
+        var sc=r.status==='Hadir'?'#00ff88':'#ff6644';
+        h+='<tr style="background:'+(idx%2===0?'#080818':'#0d0d1e')+';">'
+          +'<td style="padding:6px 8px;border:1px solid #12122a;color:#6aaaff;text-align:center;font-size:10px;white-space:nowrap;">'+r.date+'</td>'
+          +'<td style="padding:6px 8px;border:1px solid #12122a;color:#cce4ff;font-weight:600;">'+r.employeeName+'</td>'
+          +'<td style="padding:6px 8px;border:1px solid #12122a;color:#8899bb;">'+r.division+'</td>'
+          +'<td style="padding:6px 8px;border:1px solid #12122a;color:#88ddff;text-align:center;">'+r.firstIn+'</td>'
+          +'<td style="padding:6px 8px;border:1px solid #12122a;color:#ffcc88;text-align:center;">'+r.lastOut+'</td>'
+          +'<td style="padding:6px 8px;border:1px solid #12122a;color:#aaddff;text-align:right;">'+absensiFormatDuration(r.totalOnDuty)+'</td>'
+          +'<td style="padding:6px 8px;border:1px solid #12122a;color:#ffaacc;text-align:right;">'+absensiFormatDuration(r.totalOffDuty)+'</td>'
+          +'<td style="padding:6px 8px;border:1px solid #12122a;color:#99bbff;text-align:center;">'+r.scanCount+'</td>'
+          +'<td style="padding:6px 8px;border:1px solid #12122a;text-align:center;font-weight:700;color:'+sc+';">'+r.status+'</td>'
+          +'</tr>';
+      });
+    });
+    h+='</tbody></table></div>';
+    if(tableDiv)tableDiv.innerHTML=h;
+    // Auto-simpan ke sheet setelah data tampil
+    setTimeout(function(){ absensiSaveAllToSheet(true); }, 300);
+  }).catch(function(e){
+    if(btn){btn.disabled=false;btn.textContent='Tampilkan Semua';}
+    if(tableDiv)tableDiv.innerHTML='<div style="text-align:center;padding:18px;color:#ff6644;font-family:monospace;font-size:11px;">Error: '+e.message+'</div>';
+  });
 }
 
 // ===== ABSENSI: EXPORT ALL XLSX =====
 function absensiExportAllXLSX(){
-  if(window._absensiSummaryIncomplete){showToast('Data belum lengkap. Muat ulang rentang tanggal sampai semua tanggal berhasil dibaca sebelum export.','error');return;}
   var summary=window._absensiSummaryData;
   var dateRange=window._absensiSummaryDate;
   if(!summary||!summary.length){showToast('Tampilkan data semua tanggal dulu','error');return;}
