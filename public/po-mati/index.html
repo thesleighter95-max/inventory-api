@@ -40,7 +40,7 @@ const fileRows=rows.slice(headerRow+1).filter(r=>r.some(v=>String(v).trim()!==''
 const sc=ix.store>=0&&String(r[ix.store]||'').trim()?String(r[ix.store]).trim():$('storeCode').value.trim();
 const sn=ix.storeName>=0&&String(r[ix.storeName]||'').trim()?String(r[ix.storeName]).trim():$('storeName').value.trim();
 const code=String(r[ix.prod]||'').trim(),m=lookup.get(normStore(sc)+'|'+norm(code));
-return {storeCode:sc,storeName:sn,prod:code,name:m&&m.prodname?m.prodname:(ix.name<0?'':r[ix.name]||''),div:m?m.div:'',cat:m?m.cat:'',catnm:m?m.catnm:'',type:ix.type<0?'':r[ix.type]||'',reason:m?String(m.reason||''):'',status:m?String(m.status||''):'',lock:m&&String(m.reason||'').trim().toUpperCase()==='ORDERING: MEMO_PEMBATASAN_PO'?'ORDERING':'',qty:ix.qty<0?'':r[ix.qty]||'',exception:ix.exception<0?'None':r[ix.exception]||'None',check:m?'FOUND':'NOT FOUND',sourceFile:f.name};
+return {storeCode:sc,storeName:sn,prod:code,name:m&&m.prodname?m.prodname:(ix.name<0?'':r[ix.name]||''),div:m?m.div:'',cat:m?m.cat:'',catnm:m?m.catnm:'',type:ix.type<0?'':r[ix.type]||'',reason:m?String(m.reason||''):'',status:m?String(m.status||''):'',lock:m&&String(m.reason||'').trim()?String(m.reason).trim().split(':')[0].trim().toUpperCase():'',qty:ix.qty<0?'':r[ix.qty]||'',exception:ix.exception<0?'None':r[ix.exception]||'None',check:m?'FOUND':'NOT FOUND',sourceFile:f.name};
 });
 added=added.concat(fileRows);
 }
