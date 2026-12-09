@@ -1,4 +1,8 @@
-artifacts/
+artifacts/*
+!artifacts/api-server/
+artifacts/api-server/*
+!artifacts/api-server/dist/
+!artifacts/api-server/dist/**
 lib/
 scripts/
 netlify/
