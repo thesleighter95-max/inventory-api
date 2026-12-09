@@ -324,6 +324,12 @@ export default async function handler(req, res) {
   const urlObj = new URL(req.url, "http://localhost");
   const path = urlObj.pathname.replace(/^\/?api/, "") || "/";
   const method = req.method;
+  // Backup build: nonaktifkan modul CST dan Upload Foto BBLM.
+  if (path === "/cst" || path.startsWith("/cst/") || path === "/bblm-foto" || path.startsWith("/bblm-foto/")) {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(404).json({ success: false, message: "Modul tidak tersedia pada Backup." });
+    return;
+  }
   const query = Object.fromEntries(urlObj.searchParams.entries());
 
   let body = {};
