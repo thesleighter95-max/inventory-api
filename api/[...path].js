@@ -407,23 +407,63 @@ function decryptWarehouseRefreshToken(raw){
   decipher.setAuthTag(Buffer.from(item.tag,"base64"));
   return Buffer.concat([decipher.update(Buffer.from(item.data,"base64")),decipher.final()]).toString("utf8");
 }
+async function exchangeGoogleDriveRefreshToken(refreshToken,clientId,clientSecret){
+  const response=await fetch("https://oauth2.googleapis.com/token",{
+    method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:refreshToken,grant_type:"refresh_token"}),
+    cache:"no-store"
+  });
+  const raw=await response.text();
+  let data={};
+  try{data=raw?JSON.parse(raw):{}}catch{}
+  if(!response.ok||!data.access_token){
+    const message=String(data.error_description||data.error||"Gagal memperbarui akses Google Drive (HTTP "+response.status+").");
+    const error=new Error(message);
+    error.oauthCode=String(data.error||"");
+    throw error;
+  }
+  return data.access_token;
+}
 async function getGoogleDriveAccessToken(){
   const clientId=process.env.GOOGLE_OAUTH_CLIENT_ID||"",clientSecret=process.env.GOOGLE_OAUTH_CLIENT_SECRET||"";
   if(!clientId||!clientSecret)throw new Error("GOOGLE_OAUTH_CLIENT_ID dan GOOGLE_OAUTH_CLIENT_SECRET belum diatur di Vercel.");
 
-  // Prefer the Vercel project secret so every Google Drive photo menu remains independent
-  // from Netlify Blob availability. Fall back to the encrypted legacy token for compatibility.
-  let refreshToken=String(process.env.WAREHOUSE_GOOGLE_REFRESH_TOKEN||"").trim();
-  if(!refreshToken){
-    const encrypted=await vbFetch(WAREHOUSE_GOOGLE_TOKEN_KEY);
-    if(!encrypted)throw new Error("Google Drive belum dihubungkan. Token tidak ditemukan di Vercel maupun penyimpanan lama.");
-    refreshToken=decryptWarehouseRefreshToken(encrypted);
+  // Try the Vercel environment token first. If it has been revoked or expired,
+  // try the separately encrypted token saved by the Google OAuth callback in Blob.
+  const primaryToken=String(process.env.WAREHOUSE_GOOGLE_REFRESH_TOKEN||"").trim();
+  let primaryError=null;
+  if(primaryToken){
+    try{
+      return await exchangeGoogleDriveRefreshToken(primaryToken,clientId,clientSecret);
+    }catch(error){
+      primaryError=error;
+      console.warn("Google Drive primary refresh token failed; trying encrypted backup token:",String(error&&error.message||error));
+    }
   }
 
-  const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:refreshToken,grant_type:"refresh_token"})});
-  const data=await response.json();
-  if(!response.ok||!data.access_token)throw new Error(data.error_description||data.error||"Gagal memperbarui akses Google Drive. Periksa token Google Drive.");
-  return data.access_token;
+  let encryptedBackup=null;
+  try{
+    encryptedBackup=await vbFetch(WAREHOUSE_GOOGLE_TOKEN_KEY);
+  }catch(error){
+    if(primaryError)throw new Error("Token Google Drive utama gagal ("+String(primaryError.message||primaryError)+") dan token cadangan tidak dapat dibaca ("+String(error.message||error)+").");
+    throw error;
+  }
+
+  if(encryptedBackup){
+    try{
+      const backupToken=decryptWarehouseRefreshToken(encryptedBackup);
+      if(backupToken&&backupToken!==primaryToken){
+        return await exchangeGoogleDriveRefreshToken(backupToken,clientId,clientSecret);
+      }
+    }catch(error){
+      if(primaryError)throw new Error("Token Google Drive utama gagal ("+String(primaryError.message||primaryError)+") dan token cadangan juga gagal ("+String(error.message||error)+").");
+      throw error;
+    }
+  }
+
+  if(primaryError)throw primaryError;
+  throw new Error("Google Drive belum dihubungkan. Token tidak ditemukan di Vercel maupun penyimpanan cadangan.");
 }
 async function readWarehousePhotoIndex(){
   const raw=await vbFetch("pda-mini-warehouse-photos.json");if(raw===null)return {};
