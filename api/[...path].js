@@ -955,6 +955,23 @@ function drivePhotoProxyUrl(fileId,size="full"){
       return send({ success: true });
     }
 
+    // APK server selector: public read for APK bootstrap, admin-session protected write.
+    if (path === "/apk-server-config" && method === "GET") {
+      const cfg = await getJson("apk-server-config", { server: "primary", updatedAt: null });
+      return send({ server: cfg.server === "backup" ? "backup" : "primary", updatedAt: cfg.updatedAt || null });
+    }
+    if (path === "/apk-server-config" && method === "POST") {
+      const authHeader = String(req.headers.authorization || "");
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+      const session = verifyPdaSession(token);
+      if (!session || session.role !== "admin") return send({ success: false, message: "Akses hanya untuk Admin." }, 403);
+      const server = String(body.server || "");
+      if (server !== "primary" && server !== "backup") return send({ success: false, message: "Pilihan server tidak valid." }, 400);
+      const config = { server, updatedAt: new Date().toISOString(), updatedBy: String(session.name || "Admin") };
+      await setJson("apk-server-config", config);
+      return send({ success: true, server: config.server, updatedAt: config.updatedAt });
+    }
+
     // Admin password is verified only on the server; never expose it in public HTML.
     if (path === "/admin-auth" && method === "POST") {
       const password = typeof body.password === "string" ? body.password : "";
