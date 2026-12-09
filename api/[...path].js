@@ -386,7 +386,7 @@ export default async function handler(req, res) {
       }
     }
 
-const WAREHOUSE_GOOGLE_TOKEN_KEY = "pda-mini-warehouse-google-oauth-token.json";
+const WAREHOUSE_GOOGLE_TOKEN_KEY = process.env.WAREHOUSE_GOOGLE_TOKEN_BLOB_KEY || "pda-mini-warehouse-google-oauth-token-backup.json";
 function warehouseOAuthRedirectUri(){
   return process.env.GOOGLE_OAUTH_REDIRECT_URI || "https://pda-mini-mataram.vercel.app/api/warehouse-google-oauth/callback";
 }
