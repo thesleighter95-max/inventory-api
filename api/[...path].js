@@ -425,6 +425,33 @@ async function getGoogleDriveAccessToken(){
   if(!response.ok||!data.access_token)throw new Error(data.error_description||data.error||"Gagal memperbarui akses Google Drive. Periksa token Google Drive.");
   return data.access_token;
 }
+async function callWarehousePhotoIndex(action, payload = {}) {
+  const gasUrl = String(process.env.WAREHOUSE_PHOTO_INDEX_GAS_URL || "").trim();
+  const secret = String(process.env.WAREHOUSE_PHOTO_INDEX_SECRET || "").trim();
+  if (!gasUrl || !secret) throw new Error("WAREHOUSE_PHOTO_INDEX_GAS_URL atau WAREHOUSE_PHOTO_INDEX_SECRET belum diatur di Vercel Backup.");
+  const isRead = action === "list" || action === "health";
+  const url = new URL(gasUrl);
+  if (isRead) {
+    url.searchParams.set("action", action);
+    url.searchParams.set("secret", secret);
+  }
+  const response = await fetch(url.toString(), {
+    method: isRead ? "GET" : "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: isRead ? undefined : JSON.stringify({ action, secret, ...payload }),
+    redirect: "follow",
+    cache: "no-store",
+    signal: AbortSignal.timeout(20000)
+  });
+  const raw = await response.text();
+  let data;
+  try { data = JSON.parse(raw); } catch { throw new Error("Respons Apps Script Photo Index bukan JSON."); }
+  if (!response.ok || !data || data.success !== true) {
+    throw new Error(data && data.message ? data.message : "Apps Script Photo Index gagal.");
+  }
+  return data;
+}
+
 async function readWarehousePhotoIndex(){
   const raw=await vbFetch("pda-mini-warehouse-photos.json");if(raw===null)return {};
   try{const value=JSON.parse(raw);return value&&typeof value==="object"&&!Array.isArray(value)?value:{}}catch{throw new Error("Database indeks foto Warehouse rusak; penyimpanan dihentikan agar data tidak tertimpa.")}
@@ -640,53 +667,59 @@ function drivePhotoProxyUrl(fileId,size="full"){
       return send({success:true,productCode,photo,storage:"google-drive",folderName:"DSH_IMPLEMENTASI_PRICE_CARD"});
     }
 
-    // Warehouse photo metadata is read from Google Drive itself, avoiding shared-index write races.
+    // Warehouse photo status is indexed in the dedicated Google Sheet.
+    // Drive remains the photo file store; this endpoint does not use Vercel/Netlify Blob.
     if(path==="/warehouse-photos"&&(method==="GET"||method==="POST"||method==="DELETE")){
       const auth=String(req.headers.authorization||"");const token=auth.startsWith("Bearer ")?auth.slice(7):"";
       const session=verifyPdaSession(token);if(!session)return send({success:false,message:"Sesi PDA Mini tidak valid atau sudah berakhir. Silakan login kembali."},401);
+
+      if(method==="GET"){
+        const indexed=await callWarehousePhotoIndex("list");
+        const photos={};
+        for(const [code,item] of Object.entries(indexed.photos||{})){
+          if(!item||!item.fileId)continue;
+          photos[code]={
+            fileId:String(item.fileId),
+            fileName:String(item.fileName||""),
+            viewUrl:drivePhotoProxyUrl(item.fileId,"full"),
+            thumbnailUrl:drivePhotoProxyUrl(item.fileId,"thumb"),
+            updatedAt:item.updatedAt||"",
+            updatedBy:""
+          };
+        }
+        return send({success:true,photos,storage:"google-sheets-photo-index",count:indexed.count||Object.keys(photos).length});
+      }
+
       const folderId=process.env.GOOGLE_DRIVE_FOLDER_ID||"";
-      if(!folderId)return send({success:false,message:"Google Drive belum dikonfigurasi: tambahkan GOOGLE_DRIVE_FOLDER_ID di Vercel."},503);
+      if(!folderId)return send({success:false,message:"Google Drive belum dikonfigurasi: tambahkan GOOGLE_DRIVE_FOLDER_ID di Vercel Backup."},503);
+      const productCode=String(body.productCode||"").trim();
+      if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
       const accessToken=await getGoogleDriveAccessToken();
-      const listFiles=async()=>{
-        const files=[];let pageToken="";
-        do{
-          const params=new URLSearchParams({q:"'"+folderId+"' in parents and trashed=false",fields:"nextPageToken,files(id,name,mimeType,description,appProperties,modifiedTime)",pageSize:"100"});
-          if(pageToken)params.set("pageToken",pageToken);
-          const page=await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files?"+params.toString());
-          files.push(...(page.files||[]));pageToken=page.nextPageToken||"";
-        }while(pageToken);
-        return files;
-      };
+      const params=new URLSearchParams({
+        q:"'"+folderId+"' in parents and trashed=false",
+        fields:"files(id,name,mimeType,description,appProperties,modifiedTime)",
+        pageSize:"1000"
+      });
+      const page=await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files?"+params.toString());
+      const files=page.files||[];
       const codeOf=file=>{
         const prop=file&&file.appProperties&&file.appProperties.productCode;
         if(prop)return String(prop).trim();
-        const descriptionMatch=String(file&&file.description||"").match(/Product Code:\s*([^\r\n]+)/i);
+        const descriptionMatch=String(file&&file.description||"").match(/Product Code:\\s*([^\\r\\n]+)/i);
         if(descriptionMatch&&descriptionMatch[1].trim())return descriptionMatch[1].trim();
-        // Older Drive photos may have lost appProperties/description; recover Product Code from DISPLAY_<code>.<ext>.
-        const filenameMatch=String(file&&file.name||"").match(/^DISPLAY_(.+)\.(?:jpe?g|png|webp)$/i);
+        const filenameMatch=String(file&&file.name||"").match(/^DISPLAY_(.+)\\.(?:jpe?g|png|webp)$/i);
         return filenameMatch?filenameMatch[1].trim():"";
       };
-      const legacy=async()=>{try{return await readWarehousePhotoIndex()}catch(error){console.warn("Indeks foto lama tidak terbaca; Drive tetap menjadi sumber utama:",error.message);return {}}};
-      if(method==="GET"){
-        const photos={},files=await listFiles();
-        for(const file of [...files].sort((a,b)=>String(a.modifiedTime||"").localeCompare(String(b.modifiedTime||"")))){
-          const code=codeOf(file);if(!code)continue;
-          const old=photos[code]||{};
-          photos[code]={...old,fileId:file.id,fileName:file.name||old.fileName||"",viewUrl:drivePhotoProxyUrl(file.id,"full"),thumbnailUrl:drivePhotoProxyUrl(file.id,"thumb"),updatedAt:file.modifiedTime||old.updatedAt||"",updatedBy:old.updatedBy||""};
-        }
-        return send({success:true,photos,storage:"google-drive"});
-      }
-      const productCode=String(body.productCode||"").trim();
-      if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
-      const files=await listFiles(),safeCode=productCode.replace(/[^a-zA-Z0-9._-]/g,"_");
+      const safeCode=productCode.replace(/[^a-zA-Z0-9._-]/g,"_");
       const previous=files.find(f=>codeOf(f)===productCode)||files.find(f=>String(f.name||"").startsWith("DISPLAY_"+safeCode+"."));
+
       if(method==="DELETE"){
-        const old=previous?{}:(await legacy())[productCode];
-        const fileId=(previous&&previous.id)||(old&&old.fileId);
-        if(!fileId)return send({success:false,message:"Foto untuk Product Code ini tidak ditemukan."},404);
-        await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId),{method:"DELETE"});
-        return send({success:true,productCode,deleted:true,storage:"google-drive"});
+        if(!previous||!previous.id)return send({success:false,message:"Foto untuk Product Code ini tidak ditemukan di Google Drive."},404);
+        await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(previous.id),{method:"DELETE"});
+        await callWarehousePhotoIndex("delete",{productCode});
+        return send({success:true,productCode,deleted:true,storage:"google-drive+google-sheets-index"});
       }
+
       const mimeType=String(body.mimeType||"").toLowerCase(),imageBase64=String(body.imageBase64||"").replace(/^data:[^;]+;base64,/,"");
       if(!["image/jpeg","image/png","image/webp"].includes(mimeType))return send({success:false,message:"Format foto harus JPG, PNG, atau WEBP."},400);
       if(!imageBase64||imageBase64.length>4_000_000)return send({success:false,message:"Ukuran foto terlalu besar. Maksimal sekitar 3 MB setelah kompresi."},413);
@@ -694,18 +727,20 @@ function drivePhotoProxyUrl(fileId,size="full"){
       const extension=mimeType==="image/png"?"png":mimeType==="image/webp"?"webp":"jpg",fileName="DISPLAY_"+safeCode+"."+extension;
       const metadata={name:fileName,mimeType,description:"PDA Mini Warehouse Display • Product Code: "+productCode,appProperties:{productCode}};
       const boundary="pdaMiniDrive"+Date.now()+Math.random().toString(16).slice(2);
-      const prefix=Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"\r\n\r\n"),suffix=Buffer.from("\r\n--"+boundary+"--");
+      const suffix=Buffer.from("\\r\\n--"+boundary+"--");
       let uploaded;
       if(previous&&previous.id){
+        const prefix=Buffer.from("--"+boundary+"\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n"+JSON.stringify(metadata)+"\\r\\n--"+boundary+"\\r\\nContent-Type: "+mimeType+"\\r\\n\\r\\n");
         uploaded=await driveApi(accessToken,"https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(previous.id)+"?uploadType=multipart&fields=id,name,mimeType",{method:"PATCH",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([prefix,bytes,suffix])});
       }else{
         metadata.parents=[folderId];
-        const createPrefix=Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"\r\n\r\n");
-        uploaded=await driveApi(accessToken,"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([createPrefix,bytes,suffix])});
+        const prefix=Buffer.from("--"+boundary+"\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n"+JSON.stringify(metadata)+"\\r\\n--"+boundary+"\\r\\nContent-Type: "+mimeType+"\\r\\n\\r\\n");
+        uploaded=await driveApi(accessToken,"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([prefix,bytes,suffix])});
         await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(uploaded.id)+"/permissions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"anyone",role:"reader"})});
       }
       const photo={fileId:uploaded.id,fileName:uploaded.name||fileName,viewUrl:drivePhotoProxyUrl(uploaded.id,"full"),thumbnailUrl:drivePhotoProxyUrl(uploaded.id,"thumb"),updatedAt:new Date().toISOString(),updatedBy:String(session.name||session.sub||"User")};
-      return send({success:true,productCode,photo,storage:"google-drive"});
+      await callWarehousePhotoIndex("upsert",{photo:{productCode,fileId:uploaded.id,fileName:photo.fileName,mimeType,uploadedAt:photo.updatedAt}});
+      return send({success:true,productCode,photo,storage:"google-drive+google-sheets-index"});
     }
 
     // Authenticated-through-signed-URL Google Drive image proxy. This avoids public-link
