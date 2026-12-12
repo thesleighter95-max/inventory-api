@@ -32,6 +32,7 @@ function doPost(e) {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     assertSecret_(body.secret);
     if (body.action === 'upsert') return json_(upsertPhoto_(body.photo || {}));
+    if (body.action === 'delete') return json_(deletePhoto_(body.productCode || ''));
     if (body.action === 'sync') return json_(syncDrivePhotos_());
     return json_({ success: false, message: 'Action tidak dikenal.' });
   } catch (err) {
@@ -106,6 +107,19 @@ function upsertPhoto_(photo) {
   if (found >= 0) sh.getRange(found + 2, 1, 1, CONFIG.HEADERS.length).setValues([values]);
   else sh.appendRow(values);
   return { success: true, productCode: code, status: 'SUDAH FOTO' };
+}
+
+function deletePhoto_(productCode) {
+  const code = String(productCode || '').trim();
+  if (!code) throw new Error('productCode wajib diisi.');
+  const sh = sheet_();
+  const last = sh.getLastRow();
+  if (last <= 1) return { success: true, productCode: code, deleted: false };
+  const rows = sh.getRange(2, 1, last - 1, CONFIG.HEADERS.length).getValues();
+  const rowIndex = rows.findIndex(r => String(r[0] || '').trim() === code);
+  if (rowIndex < 0) return { success: true, productCode: code, deleted: false };
+  sh.deleteRow(rowIndex + 2);
+  return { success: true, productCode: code, deleted: true };
 }
 
 function listIndex_() {
