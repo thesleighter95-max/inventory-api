@@ -705,9 +705,9 @@ function drivePhotoProxyUrl(fileId,size="full"){
       const codeOf=file=>{
         const prop=file&&file.appProperties&&file.appProperties.productCode;
         if(prop)return String(prop).trim();
-        const descriptionMatch=String(file&&file.description||"").match(/Product Code:\\s*([^\\r\\n]+)/i);
+        const descriptionMatch=String(file&&file.description||"").match(/Product Code:\s*([^\r\n]+)/i);
         if(descriptionMatch&&descriptionMatch[1].trim())return descriptionMatch[1].trim();
-        const filenameMatch=String(file&&file.name||"").match(/^DISPLAY_(.+)\\.(?:jpe?g|png|webp)$/i);
+        const filenameMatch=String(file&&file.name||"").match(/^DISPLAY_(.+)\.(?:jpe?g|png|webp)$/i);
         return filenameMatch?filenameMatch[1].trim():"";
       };
       const safeCode=productCode.replace(/[^a-zA-Z0-9._-]/g,"_");
@@ -727,14 +727,14 @@ function drivePhotoProxyUrl(fileId,size="full"){
       const extension=mimeType==="image/png"?"png":mimeType==="image/webp"?"webp":"jpg",fileName="DISPLAY_"+safeCode+"."+extension;
       const metadata={name:fileName,mimeType,description:"PDA Mini Warehouse Display • Product Code: "+productCode,appProperties:{productCode}};
       const boundary="pdaMiniDrive"+Date.now()+Math.random().toString(16).slice(2);
-      const suffix=Buffer.from("\\r\\n--"+boundary+"--");
+      const suffix=Buffer.from("\r\n--"+boundary+"--");
       let uploaded;
       if(previous&&previous.id){
-        const prefix=Buffer.from("--"+boundary+"\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n"+JSON.stringify(metadata)+"\\r\\n--"+boundary+"\\r\\nContent-Type: "+mimeType+"\\r\\n\\r\\n");
+        const prefix=Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"\r\n\r\n");
         uploaded=await driveApi(accessToken,"https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(previous.id)+"?uploadType=multipart&fields=id,name,mimeType",{method:"PATCH",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([prefix,bytes,suffix])});
       }else{
         metadata.parents=[folderId];
-        const prefix=Buffer.from("--"+boundary+"\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n"+JSON.stringify(metadata)+"\\r\\n--"+boundary+"\\r\\nContent-Type: "+mimeType+"\\r\\n\\r\\n");
+        const prefix=Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"\r\n\r\n");
         uploaded=await driveApi(accessToken,"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([prefix,bytes,suffix])});
         await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(uploaded.id)+"/permissions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"anyone",role:"reader"})});
       }
