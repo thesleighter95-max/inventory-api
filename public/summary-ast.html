@@ -513,7 +513,7 @@ function switchView(view){
  $('tabWarehouse').classList.toggle('active',view==='warehouse');
  if(view==='sector'&&!astLoaded)loadAstData();
  if(view==='warehouse'&&!warehouseDataRequested){
-  $('warehouseBody').innerHTML='<tr><td class="empty" colspan="9">Tekan Tampilkan Data untuk memuat daftar artikel.</td></tr>';
+  $('warehouseBody').innerHTML='<tr><td class="empty" colspan="10">Tekan Tampilkan Data untuk memuat daftar artikel.</td></tr>';
   $('warehouseResultCount').textContent='Data belum dimuat';
  }
  if(view==='warehouse'&&warehouseDataRequested&&astLoaded&&!warehouseProducts.length)renderWarehouseOnly();
@@ -538,7 +538,7 @@ function loadAstData(){
  }).catch(error=>{
   astLoaded=false;
   $('astSectorBody').innerHTML=`<tr><td class="empty" colspan="4">Gagal memuat sheet AST: ${esc(error.message)}</td></tr>`;
-  if(warehouseDataRequested)$('warehouseBody').innerHTML='<tr><td class="empty" colspan="9">Gagal memuat AST: '+esc(error.message)+'</td></tr>';
+  if(warehouseDataRequested)$('warehouseBody').innerHTML='<tr><td class="empty" colspan="10">Gagal memuat AST: '+esc(error.message)+'</td></tr>';
   throw error;
  });
 }
@@ -876,14 +876,14 @@ $('tabWarehouse').addEventListener('click',()=>switchView('warehouse'));
 async function requestWarehouseData(refresh){
  warehouseDataRequested=true;
  $('warehouseShowData').disabled=true;$('warehouseShowData').textContent='Memuat data...';
- $('warehouseBody').innerHTML='<tr><td class="empty" colspan="9">Mengambil data AST dan foto...</td></tr>';
+ $('warehouseBody').innerHTML='<tr><td class="empty" colspan="10">Mengambil data AST dan foto...</td></tr>';
  if(refresh)astLoaded=false;
  try{
   if(astLoaded)await renderWarehouseOnly();
   else await loadAstData();
  }catch(error){
   console.error('Warehouse Only gagal dimuat:',error);
-  $('warehouseBody').innerHTML='<tr><td class="empty" colspan="9">Gagal memuat Warehouse Only: '+esc(error&&error.message?error.message:'Kesalahan tidak diketahui')+'</td></tr>';
+  $('warehouseBody').innerHTML='<tr><td class="empty" colspan="10">Gagal memuat Warehouse Only: '+esc(error&&error.message?error.message:'Kesalahan tidak diketahui')+'</td></tr>';
   $('warehouseHint').textContent='Periksa koneksi dan sumber data, lalu coba lagi.';
  }finally{
   $('warehouseShowData').disabled=false;$('warehouseShowData').textContent='Perbarui Tampilan Data';
