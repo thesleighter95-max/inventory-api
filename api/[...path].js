@@ -713,7 +713,7 @@ function drivePhotoProxyUrl(fileId,size="full"){
           };
         }
         const remarks=indexed.remarks&&typeof indexed.remarks==="object"?indexed.remarks:{};
-        return send({success:true,photos,remarks,storage:"google-drive+apps-script-photo-index",count:indexed.count||Object.keys(photos).length,syncWarning});
+        return send({success:true,photos,remarks,remarkEndpoint:String(process.env.WAREHOUSE_PHOTO_INDEX_GAS_URL||""),storage:"google-drive+apps-script-photo-index",count:indexed.count||Object.keys(photos).length,syncWarning});
       }
 
       const productCode=String(body.productCode||"").trim();
