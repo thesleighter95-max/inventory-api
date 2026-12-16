@@ -694,6 +694,15 @@ function drivePhotoProxyUrl(fileId,size="full"){
       const session=verifyPdaSession(token);if(!session)return send({success:false,message:"Sesi PDA Mini tidak valid atau sudah berakhir. Silakan login kembali."},401);
 
       if(method==="GET"){
+        // Refresh the Drive folder index before returning photos so newly added files
+        // are reflected in Warehouse Only counts without requiring a manual Apps Script run.
+        let syncWarning="";
+        try{
+          await callWarehousePhotoIndex("sync");
+        }catch(syncError){
+          syncWarning=String(syncError&&syncError.message||"Sinkronisasi foto gagal.");
+          console.warn("Warehouse Photo Index sync gagal:",syncWarning);
+        }
         const indexed=await callWarehousePhotoIndex("list");
         const photos={};
         for(const [code,item] of Object.entries(indexed.photos||{})){
@@ -707,7 +716,7 @@ function drivePhotoProxyUrl(fileId,size="full"){
             updatedBy:""
           };
         }
-        return send({success:true,photos,storage:"google-sheets-photo-index",count:indexed.count||Object.keys(photos).length});
+        return send({success:true,photos,storage:"google-sheets-photo-index",count:indexed.count||Object.keys(photos).length,syncWarning});
       }
 
       const folderId=process.env.GOOGLE_DRIVE_FOLDER_ID||"";
