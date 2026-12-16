@@ -42,9 +42,16 @@ const HEADERS = [
 function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
-    verifySecret_(p.secret);
-
     const action = String(p.action || "health").toLowerCase();
+
+    // Direct browser-to-Apps-Script remark save. Authenticated with the PDA session token.
+    if (action === "remark") {
+      verifyPdaSession_(p.sessionToken);
+      const result = savePhotoRemark_(p.productCode, p.remark);
+      return jsonp_(result, p.callback);
+    }
+
+    verifySecret_(p.secret);
 
     if (action === "health") {
       return json_({
@@ -130,6 +137,38 @@ function verifySecret_(provided) {
   if (!secret || String(provided || "") !== secret) {
     throw new Error("Akses ditolak. Secret tidak valid.");
   }
+}
+
+/* =========================
+   PDA SESSION AUTH FOR DIRECT REMARK SAVE
+   Set Script Property PDA_SESSION_SECRET to the same value used by Vercel.
+========================= */
+function verifyPdaSession_(token) {
+  const secret = PropertiesService.getScriptProperties().getProperty("PDA_SESSION_SECRET");
+  if (!secret || !token) throw new Error("Autentikasi PDA belum dikonfigurasi.");
+  const parts = String(token).split(".");
+  if (parts.length !== 2) throw new Error("Token sesi PDA tidak valid.");
+
+  const signatureBytes = Utilities.computeHmacSha256Signature(parts[0], secret);
+  const expected = Utilities.base64EncodeWebSafe(signatureBytes).replace(/=+$/, "");
+  if (expected !== parts[1]) throw new Error("Tanda tangan sesi PDA tidak valid.");
+
+  const payloadText = Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString();
+  const payload = JSON.parse(payloadText);
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.iss !== "pda-mini" || !payload.sub || !payload.exp || payload.exp <= now || payload.iat > now + 60) {
+    throw new Error("Sesi PDA sudah tidak berlaku.");
+  }
+  return payload;
+}
+
+function jsonp_(data, callback) {
+  callback = String(callback || "");
+  if (!/^[A-Za-z_$][0-9A-Za-z_$]{0,80}$/.test(callback)) {
+    throw new Error("Callback JSONP tidak valid.");
+  }
+  return ContentService.createTextOutput(callback + "(" + JSON.stringify(data) + ");")
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
 }
 
 /* =========================
