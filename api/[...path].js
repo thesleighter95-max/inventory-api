@@ -607,6 +607,13 @@ function drivePhotoProxyUrl(fileId,size="full"){
         return send({success:true,photos,folderName:"DSH_SEASONAL_DISPLAY",storage:"google-drive"});
       }
       const productCode=String(body.productCode||"").trim();
+      if(method==="POST"&&body.action==="remark"){
+        if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
+        const remark=String(body.remark||"").trim().slice(0,500);
+        let remarks={};const rawRemarks=await vbFetch("pda-mini-warehouse-remarks.json");if(rawRemarks){try{remarks=JSON.parse(rawRemarks)||{};}catch{throw new Error("Database remark Warehouse rusak; penyimpanan dihentikan agar data tidak tertimpa.");}}
+        remarks[productCode]=remark;await vbPut("pda-mini-warehouse-remarks.json",JSON.stringify(remarks));
+        return send({success:true,productCode,remark});
+      }
       if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
       const files=await listFiles(),safeCode=productCode.replace(/[^a-zA-Z0-9._-]/g,"_");
       const previous=files.find(f=>codeOf(f)===productCode)||files.find(f=>String(f.name||"").startsWith("SEASONAL_"+safeCode+"."));
@@ -712,7 +719,8 @@ function drivePhotoProxyUrl(fileId,size="full"){
             updatedBy:""
           };
         }
-        return send({success:true,photos,storage:"google-drive+apps-script-photo-index",count:indexed.count||Object.keys(photos).length,syncWarning});
+        let remarks={};try{const rawRemarks=await vbFetch("pda-mini-warehouse-remarks.json");if(rawRemarks){const parsed=JSON.parse(rawRemarks);if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))remarks=parsed;}}catch(remarkError){console.warn("Warehouse remarks gagal dibaca:",String(remarkError));}
+        return send({success:true,photos,remarks,storage:"google-drive+apps-script-photo-index",count:indexed.count||Object.keys(photos).length,syncWarning});
       }
 
       const productCode=String(body.productCode||"").trim();
