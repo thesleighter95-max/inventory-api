@@ -610,9 +610,8 @@ function drivePhotoProxyUrl(fileId,size="full"){
       if(method==="POST"&&body.action==="remark"){
         if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
         const remark=String(body.remark||"").trim().slice(0,500);
-        let remarks={};const rawRemarks=await vbFetch("pda-mini-warehouse-remarks.json");if(rawRemarks){try{remarks=JSON.parse(rawRemarks)||{};}catch{throw new Error("Database remark Warehouse rusak; penyimpanan dihentikan agar data tidak tertimpa.");}}
-        remarks[productCode]=remark;await vbPut("pda-mini-warehouse-remarks.json",JSON.stringify(remarks));
-        return send({success:true,productCode,remark});
+        const savedRemark=await callWarehousePhotoIndex("remark",{productCode,remark});
+        return send({success:true,productCode,remark:String(savedRemark.remark||remark),storage:"google-spreadsheet-photo-index"});
       }
       if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
       const files=await listFiles(),safeCode=productCode.replace(/[^a-zA-Z0-9._-]/g,"_");
@@ -719,7 +718,7 @@ function drivePhotoProxyUrl(fileId,size="full"){
             updatedBy:""
           };
         }
-        let remarks={};try{const rawRemarks=await vbFetch("pda-mini-warehouse-remarks.json");if(rawRemarks){const parsed=JSON.parse(rawRemarks);if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))remarks=parsed;}}catch(remarkError){console.warn("Warehouse remarks gagal dibaca:",String(remarkError));}
+        const remarks=indexed.remarks&&typeof indexed.remarks==="object"?indexed.remarks:{};
         return send({success:true,photos,remarks,storage:"google-drive+apps-script-photo-index",count:indexed.count||Object.keys(photos).length,syncWarning});
       }
 
