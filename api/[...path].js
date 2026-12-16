@@ -484,6 +484,7 @@ async function driveApi(accessToken,url,options={}){
   if(!response.ok)throw new Error(data.error&&data.error.message?data.error.message:"Google Drive API gagal (HTTP "+response.status+").");
   return data;
 }
+function warehousePublicDrivePhotoUrl(fileId,size="full"){const id=String(fileId||"").trim();if(!id)return "";return "https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w"+(size==="thumb"?"240":"1600");}
 function drivePhotoProxyUrl(fileId,size="full"){
   const id=String(fileId||"").trim(),exp=Math.floor(Date.now()/1000)+30*24*60*60;
   const payload=id+"."+exp;
@@ -705,8 +706,8 @@ function drivePhotoProxyUrl(fileId,size="full"){
           photos[code]={
             fileId:String(item.fileId),
             fileName:String(item.fileName||""),
-            viewUrl:drivePhotoProxyUrl(item.fileId,"full"),
-            thumbnailUrl:drivePhotoProxyUrl(item.fileId,"thumb"),
+            viewUrl:warehousePublicDrivePhotoUrl(item.fileId,"full"),
+            thumbnailUrl:warehousePublicDrivePhotoUrl(item.fileId,"thumb"),
             updatedAt:item.updatedAt||"",
             updatedBy:""
           };
@@ -735,8 +736,8 @@ function drivePhotoProxyUrl(fileId,size="full"){
       const photo={
         fileId,
         fileName:String(saved.fileName||saved.photo&&saved.photo.fileName||body.fileName||("DISPLAY_"+productCode+".jpg")),
-        viewUrl:drivePhotoProxyUrl(fileId,"full"),
-        thumbnailUrl:drivePhotoProxyUrl(fileId,"thumb"),
+        viewUrl:warehousePublicDrivePhotoUrl(fileId,"full"),
+        thumbnailUrl:warehousePublicDrivePhotoUrl(fileId,"thumb"),
         updatedAt:String(saved.updatedAt||saved.photo&&saved.photo.updatedAt||new Date().toISOString()),
         updatedBy:String(session.name||session.sub||"User")
       };
