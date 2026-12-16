@@ -31,7 +31,8 @@ const HEADERS = [
   "MIME_TYPE",
   "UPLOADED_AT",
   "UPDATED_AT",
-  "STATUS"
+  "STATUS",
+  "REMARK"
 ];
 
 /* =========================
@@ -94,6 +95,10 @@ function doPost(e) {
 
     if (action === "delete") {
       return json_(deletePhoto_(body.productCode));
+    }
+
+    if (action === "remark") {
+      return json_(savePhotoRemark_(body.productCode, body.remark));
     }
 
     if (action === "sync") {
@@ -171,15 +176,65 @@ function listPhotos_() {
       fileName: String(row[2] || ""),
       mimeType: String(row[3] || ""),
       uploadedAt: row[4] || "",
-      updatedAt: row[5] || ""
+      updatedAt: row[5] || "",
+      remark: String(row[7] || "")
     };
+  }
+
+  const remarks = {};
+  for (let i = 1; i < values.length; i++) {
+    const code = String(values[i][0] || "").trim();
+    if (code && String(values[i][6] || "") !== "DELETED" && String(values[i][7] || "").trim()) {
+      remarks[code] = String(values[i][7]);
+    }
   }
 
   return {
     success: true,
     photos: photos,
+    remarks: remarks,
     count: Object.keys(photos).length
   };
+}
+
+/* =========================
+   REMARK
+========================= */
+function savePhotoRemark_(productCode, remark) {
+  productCode = String(productCode || "").trim();
+  remark = String(remark || "").trim().slice(0, 500);
+  if (!productCode) throw new Error("Product Code wajib diisi.");
+  if (!/^[a-zA-Z0-9._-]{1,100}$/.test(productCode)) {
+    throw new Error("Format Product Code tidak valid.");
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getSheet_();
+    const values = sheet.getDataRange().getValues();
+    let rowNumber = 0;
+    for (let i = values.length - 1; i >= 1; i--) {
+      if (String(values[i][0] || "").trim() === productCode &&
+          String(values[i][6] || "") !== "DELETED") {
+        rowNumber = i + 1;
+        break;
+      }
+    }
+
+    // Simpan remark walaupun foto belum diunggah.
+    if (!rowNumber) {
+      sheet.appendRow([productCode, "", "", "", "", new Date(), "REMARK_ONLY", remark]);
+      rowNumber = sheet.getLastRow();
+    } else {
+      sheet.getRange(rowNumber, 8).setValue(remark);
+      sheet.getRange(rowNumber, 6).setValue(new Date());
+    }
+    SpreadsheetApp.flush();
+    return { success: true, productCode: productCode, remark: remark };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* =========================
