@@ -684,11 +684,12 @@ function restoreWarehouseUiState(){
  warehousePage=Math.max(1,Number(warehouseRestoreState.page)||1);
 }
 
-let warehousePhotos={},warehouseRemarks={},warehouseRemarkEndpoint='',warehousePhotoLoaded=false,warehousePhotoLoading=null,warehousePhotoTarget='',warehousePhotoRefreshKey='';
+const warehouseRemarkEndpoint='https://script.google.com/macros/s/AKfycbxnycVdH7s8enKxRxj13cm6UdgAiHGNiuIweli5kcCL1LBN1_cDOQEWQ3JeI5Hwxdlyrw/exec';
+let warehousePhotos={},warehouseRemarks={},warehousePhotoLoaded=false,warehousePhotoLoading=null,warehousePhotoTarget='',warehousePhotoRefreshKey='';
 async function loadWarehousePhotos(forceRefresh=false){
  if(warehousePhotoLoading)return warehousePhotoLoading;
  if(warehousePhotoLoaded&&!forceRefresh)return warehousePhotos;
- warehousePhotoLoading=(async()=>{const token=warehouseSessionToken();if(!token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');const response=await window.pdaPhotoFetch('/api/warehouse-photos',{headers:{Authorization:'Bearer '+token}});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Gagal mengambil foto display.');warehousePhotos=data.photos||{};warehouseRemarks=data.remarks||{};warehouseRemarkEndpoint=String(data.remarkEndpoint||'');warehousePhotoLoaded=true;return warehousePhotos})();
+ warehousePhotoLoading=(async()=>{const token=warehouseSessionToken();if(!token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');const response=await window.pdaPhotoFetch('/api/warehouse-photos',{headers:{Authorization:'Bearer '+token}});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Gagal mengambil foto display.');warehousePhotos=data.photos||{};warehouseRemarks=data.remarks||{};warehousePhotoLoaded=true;return warehousePhotos})();
  try{return await warehousePhotoLoading}finally{warehousePhotoLoading=null}
 }
 function openWarehousePhoto(productCode){const photo=warehousePhotos[productCode];const imageUrl=photo&&photo.viewUrl;if(!imageUrl)return;const modal=$('warehousePhotoPreview');const image=$('warehousePhotoPreviewImage');image.src=imageUrl;modal.hidden=false;modal.style.display='flex';document.body.style.overflow='hidden';}
