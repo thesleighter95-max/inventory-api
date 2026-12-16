@@ -276,14 +276,8 @@ function uploadPhoto_(body) {
       productCode
     );
 
-    // Foto Warehouse menggunakan URL Drive langsung.
-    // Batalkan upload jika akses publik ditolak kebijakan Google Workspace.
-    try {
-      newFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (sharingError) {
-      newFile.setTrashed(true);
-      throw new Error("Gagal mengaktifkan akses publik foto. Periksa kebijakan berbagi Google Drive: " + sharingError.message);
-    }
+    // Akses publik diwariskan dari folder Warehouse.
+    // Tidak perlu mengubah izin file satu per satu.
 
     try {
       const now = new Date();
@@ -458,7 +452,6 @@ function syncDrivePhotos_() {
 
   let added = 0;
   let updated = 0;
-  let sharingFailed = 0;
   const now = new Date();
 
   while (files.hasNext()) {
@@ -488,14 +481,6 @@ function syncDrivePhotos_() {
     }
 
     if (!code) continue;
-
-    // Pastikan foto lama yang ditemukan saat sinkronisasi juga dapat dibuka publik.
-    try {
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (sharingError) {
-      sharingFailed++;
-      console.warn("Izin publik gagal untuk " + file.getId() + ": " + sharingError);
-    }
 
     const row = [
       code,
@@ -531,7 +516,6 @@ function syncDrivePhotos_() {
     message: "Sinkronisasi selesai.",
     added: added,
     updated: updated,
-    sharingFailed: sharingFailed,
     total: sheet.getLastRow() - 1
   };
 }
