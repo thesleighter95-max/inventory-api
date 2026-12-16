@@ -607,12 +607,6 @@ function drivePhotoProxyUrl(fileId,size="full"){
         return send({success:true,photos,folderName:"DSH_SEASONAL_DISPLAY",storage:"google-drive"});
       }
       const productCode=String(body.productCode||"").trim();
-      if(method==="POST"&&body.action==="remark"){
-        if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
-        const remark=String(body.remark||"").trim().slice(0,500);
-        const savedRemark=await callWarehousePhotoIndex("remark",{productCode,remark});
-        return send({success:true,productCode,remark:String(savedRemark.remark||remark),storage:"google-spreadsheet-photo-index"});
-      }
       if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
       const files=await listFiles(),safeCode=productCode.replace(/[^a-zA-Z0-9._-]/g,"_");
       const previous=files.find(f=>codeOf(f)===productCode)||files.find(f=>String(f.name||"").startsWith("SEASONAL_"+safeCode+"."));
@@ -724,6 +718,12 @@ function drivePhotoProxyUrl(fileId,size="full"){
 
       const productCode=String(body.productCode||"").trim();
       if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
+
+      if(method==="POST"&&body.action==="remark"){
+        const remark=String(body.remark||"").trim().slice(0,500);
+        const savedRemark=await callWarehousePhotoIndex("remark",{productCode,remark});
+        return send({success:true,productCode,remark:String(savedRemark.remark||remark),storage:"google-spreadsheet-photo-index"});
+      }
 
       if(method==="DELETE"){
         const result=await callWarehousePhotoIndex("delete",{productCode});
