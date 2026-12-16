@@ -712,11 +712,18 @@ function drivePhotoProxyUrl(fileId,size="full"){
             updatedBy:""
           };
         }
-        return send({success:true,photos,storage:"google-drive+apps-script-photo-index",count:indexed.count||Object.keys(photos).length,syncWarning});
+        const remarks=indexed.remarks&&typeof indexed.remarks==="object"?indexed.remarks:{};
+        return send({success:true,photos,remarks,remarkEndpoint:String(process.env.WAREHOUSE_PHOTO_INDEX_GAS_URL||""),storage:"google-drive+apps-script-photo-index",count:indexed.count||Object.keys(photos).length,syncWarning});
       }
 
       const productCode=String(body.productCode||"").trim();
       if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
+
+      if(method==="POST"&&body.action==="remark"){
+        const remark=String(body.remark||"").trim().slice(0,500);
+        const savedRemark=await callWarehousePhotoIndex("remark",{productCode,remark});
+        return send({success:true,productCode,remark:String(savedRemark.remark||remark),storage:"google-spreadsheet-photo-index"});
+      }
 
       if(method==="DELETE"){
         const result=await callWarehousePhotoIndex("delete",{productCode});
