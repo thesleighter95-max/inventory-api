@@ -149,6 +149,10 @@ function getSheet_() {
 
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADERS);
+  } else {
+    // Upgrade existing PHOTO_INDEX sheet without disturbing current photo rows.
+    const remarkHeader = String(sheet.getRange(1, 8).getValue() || "").trim();
+    if (remarkHeader !== "REMARK") sheet.getRange(1, 8).setValue("REMARK");
   }
 
   return sheet;
@@ -461,8 +465,15 @@ function deletePhoto_(productCode) {
       throw new Error("Foto tidak ditemukan.");
     }
 
-    // Hapus index dahulu. Jika gagal, file Drive tetap aman.
-    sheet.deleteRow(old.row);
+    // Pertahankan remark walaupun foto dihapus.
+    const remark = String(sheet.getRange(old.row, 8).getValue() || "");
+    if (remark.trim()) {
+      sheet.getRange(old.row, 2, 1, 6).clearContent();
+      sheet.getRange(old.row, 7).setValue("REMARK_ONLY");
+      sheet.getRange(old.row, 6).setValue(new Date());
+    } else {
+      sheet.deleteRow(old.row);
+    }
     SpreadsheetApp.flush();
 
     if (old.fileId) {
