@@ -615,8 +615,8 @@ function drivePhotoProxyUrl(fileId,size="full"){
       }
       const mimeType=String(body.mimeType||"").toLowerCase(),imageBase64=String(body.imageBase64||"").replace(/^data:[^;]+;base64,/,"");
       if(!["image/jpeg","image/png","image/webp"].includes(mimeType))return send({success:false,message:"Format foto harus JPG, PNG, atau WEBP."},400);
-      if(!imageBase64||imageBase64.length>4_000_000)return send({success:false,message:"Ukuran foto terlalu besar. Maksimal sekitar 3 MB setelah kompresi."},413);
-      const bytes=Buffer.from(imageBase64,"base64");if(!bytes.length||bytes.length>3_000_000)return send({success:false,message:"Ukuran foto maksimal 3 MB."},413);
+      if(!imageBase64||imageBase64.length>280_000)return send({success:false,message:"Ukuran foto melebihi batas 200 KB setelah kompresi."},413);
+       const bytes=Buffer.from(imageBase64,"base64");if(!bytes.length||bytes.length>200*1024)return send({success:false,message:"Ukuran foto maksimal 200 KB setelah kompresi."},413);
       const extension=mimeType==="image/png"?"png":mimeType==="image/webp"?"webp":"jpg",fileName="SEASONAL_"+safeCode+"."+extension;
       const metadata={name:fileName,mimeType,description:"DSH Seasonal Display • Product Code: "+productCode,appProperties:{productCode,source:"DSH_SEASONAL_DISPLAY"}};
       const boundary="pdaSeasonalDrive"+Date.now()+Math.random().toString(16).slice(2);
