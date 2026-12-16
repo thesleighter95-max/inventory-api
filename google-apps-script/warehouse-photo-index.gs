@@ -1,175 +1,580 @@
+
 /**
- * PDA MINI BACKUP — Warehouse Photo Index
- * Spreadsheet: BACKUP - WAREHOUSE PHOTO INDEX
- * Drive folder: PDA MINI - FOTO DISPLAY
+ * PDA MINI - WAREHOUSE PHOTO INDEX V3
  *
- * Deploy as Web App: Execute as ME, access: Anyone.
- * Protect the endpoint with WAREHOUSE_PHOTO_INDEX_SECRET in Script Properties.
- * Only reads existing Drive photos; it never moves or deletes them.
+ * Google Drive : Penyimpanan foto
+ * Google Sheet : PHOTO_INDEX
+ *
+ * Fitur:
+ * - Health check
+ * - List foto
+ * - Upload foto
+ * - Edit / ganti foto
+ * - Ambil foto berdasarkan fileId
+ * - Hapus foto
+ * - Sinkronisasi Drive ke Spreadsheet
+ *
+ * Batas foto: 200 KB
  */
+
 const CONFIG = {
-  SPREADSHEET_ID: '1drjPDDq8GD44WmlNtU0C1LAQ0J1dkLUd0FSipsnJq-w',
-  DRIVE_FOLDER_ID: '158mGDPBeqND53FZlxQ8iweruONvfPlgF',
-  SHEET_NAME: 'PHOTO_INDEX',
-  HEADERS: ['product_code', 'drive_file_id', 'file_name', 'mime_type', 'uploaded_at', 'indexed_at', 'status']
+  SPREADSHEET_ID: "1drjPDDq8GD44WmlNtU0C1LAQ0J1dkLUd0FSipsnJq-w",
+  SHEET_NAME: "PHOTO_INDEX",
+  DRIVE_FOLDER_ID: "158mGDPBeqND53FZlxQ8iweruONvfPlgF",
+  MAX_FILE_SIZE: 200 * 1024
 };
+
+const HEADERS = [
+  "PRODUCT_CODE",
+  "FILE_ID",
+  "FILE_NAME",
+  "MIME_TYPE",
+  "UPLOADED_AT",
+  "UPDATED_AT",
+  "STATUS"
+];
+
+/* =========================
+   WEB APP ENTRY
+========================= */
 
 function doGet(e) {
   try {
-    assertSecret_(e && e.parameter && e.parameter.secret);
-    const action = String((e && e.parameter && e.parameter.action) || 'list');
-    if (action === 'health') return json_({ success: true, service: 'warehouse-photo-index', version: 1 });
-    if (action === 'sync') return json_(syncDrivePhotos_());
-    if (action === 'list') return json_(listIndex_());
-    return json_({ success: false, message: 'Action tidak dikenal.' });
+    const p = (e && e.parameter) || {};
+    verifySecret_(p.secret);
+
+    const action = String(p.action || "health").toLowerCase();
+
+    if (action === "health") {
+      return json_({
+        success: true,
+        service: "PDA MINI WAREHOUSE PHOTO INDEX",
+        version: "V3"
+      });
+    }
+
+    if (action === "list") {
+      return json_(listPhotos_());
+    }
+
+    if (action === "sync") {
+      return json_(syncDrivePhotos_());
+    }
+
+    if (action === "get") {
+      return json_(getPhoto_(p.fileId));
+    }
+
+    return json_({
+      success: false,
+      message: "Action GET tidak dikenal."
+    });
+
   } catch (err) {
-    return json_({ success: false, message: String(err && err.message || err) });
+    return json_({
+      success: false,
+      message: String(err.message || err)
+    });
   }
 }
 
 function doPost(e) {
   try {
-    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    assertSecret_(body.secret);
-    if (body.action === 'upsert') return json_(upsertPhoto_(body));
-    if (body.action === 'delete') return json_(deletePhoto_(body.productCode || ''));
-    if (body.action === 'sync') return json_(syncDrivePhotos_());
-    return json_({ success: false, message: 'Action tidak dikenal.' });
-  } catch (err) {
-    return json_({ success: false, message: String(err && err.message || err) });
-  }
-}
+    const body = JSON.parse(
+      (e && e.postData && e.postData.contents) || "{}"
+    );
 
-function assertSecret_(provided) {
-  const expected = PropertiesService.getScriptProperties().getProperty('WAREHOUSE_PHOTO_INDEX_SECRET');
-  if (!expected || !provided || String(provided) !== expected) throw new Error('Akses ditolak: secret tidak valid atau belum disetel.');
-}
+    verifySecret_(body.secret);
 
-function sheet_() {
-  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
-  let sh = ss.getSheetByName(CONFIG.SHEET_NAME);
-  if (!sh) sh = ss.insertSheet(CONFIG.SHEET_NAME);
-  if (sh.getLastRow() === 0) sh.getRange(1, 1, 1, CONFIG.HEADERS.length).setValues([CONFIG.HEADERS]);
-  return sh;
-}
+    const action = String(body.action || "").toLowerCase();
 
-function codeFromFile_(file) {
-  const description = file.getDescription() || '';
-  const match = description.match(/Product Code:\s*([^\r\n]+)/i);
-  if (match && match[1]) return match[1].trim();
-  const name = file.getName() || '';
-  const legacy = name.match(/^DISPLAY_(.+)\.(?:jpe?g|png|webp)$/i);
-  if (legacy && legacy[1]) return legacy[1].trim();
-  // Do not infer product codes from arbitrary filenames.
-  return '';
-}
-
-function syncDrivePhotos_() {
-  const sh = sheet_();
-  const last = sh.getLastRow();
-  const rows = last > 1 ? sh.getRange(2, 1, last - 1, CONFIG.HEADERS.length).getValues() : [];
-  const byCode = new Map();
-  rows.forEach((r, i) => { if (r[0]) byCode.set(String(r[0]).trim(), i + 2); });
-
-  const folder = DriveApp.getFolderById(CONFIG.DRIVE_FOLDER_ID);
-  const files = folder.getFiles();
-  let scanned = 0, indexed = 0, skipped = 0;
-  const now = new Date();
-  while (files.hasNext()) {
-    const file = files.next();
-    scanned++;
-    const mime = file.getMimeType();
-    if (!/^image\/(jpeg|png|webp)$/i.test(mime)) { skipped++; continue; }
-    const code = codeFromFile_(file);
-    if (!code) { skipped++; continue; }
-    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
-    catch (sharingError) { console.warn('Izin publik gagal untuk ' + file.getId() + ': ' + sharingError); }
-    const values = [[code, file.getId(), file.getName(), mime, file.getDateCreated(), now, 'SUDAH FOTO']];
-    const row = byCode.get(code);
-    if (row) {
-      sh.getRange(row, 1, 1, CONFIG.HEADERS.length).setValues(values);
-    } else {
-      sh.appendRow(values[0]);
-      byCode.set(code, sh.getLastRow());
+    if (action === "upload" || action === "upsert") {
+      return json_(uploadPhoto_(body));
     }
-    indexed++;
-  }
-  return { success: true, scanned, indexed, skipped, uniqueArticles: Math.max(0, sh.getLastRow() - 1), sheet: CONFIG.SHEET_NAME };
-}
 
-function upsertPhoto_(photo) {
-  const code = String(photo.productCode || '').trim();
-  const mime = String(photo.mimeType || '').toLowerCase();
-  const encoded = String(photo.imageBase64 || '').replace(/^data:[^;]+;base64,/, '');
-  const fileName = String(photo.fileName || ('DISPLAY_' + code + '.jpg'));
-  if (!code || !encoded) throw new Error('productCode dan imageBase64 wajib diisi.');
-  if (mime !== 'image/jpeg') throw new Error('Foto Warehouse harus berformat JPEG.');
-  const bytes = Utilities.base64Decode(encoded);
-  if (!bytes.length || bytes.length > 200 * 1024) throw new Error('Ukuran foto maksimal 200 KB.');
+    if (action === "delete") {
+      return json_(deletePhoto_(body.productCode));
+    }
 
-  const sh = sheet_();
-  const last = sh.getLastRow();
-  const rows = last > 1 ? sh.getRange(2, 1, last - 1, CONFIG.HEADERS.length).getValues() : [];
-  const found = rows.findIndex(r => String(r[0]).trim() === code);
-  const oldFileId = found >= 0 ? String(rows[found][1] || '') : '';
-  const folder = DriveApp.getFolderById(CONFIG.DRIVE_FOLDER_ID);
-  const blob = Utilities.newBlob(bytes, mime, fileName);
-  const file = folder.createFile(blob);
-  file.setDescription('Product Code: ' + code);
-  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    if (action === "sync") {
+      return json_(syncDrivePhotos_());
+    }
 
-  const now = new Date();
-  const values = [code, file.getId(), file.getName(), mime, now, now, 'SUDAH FOTO'];
-  if (found >= 0) sh.getRange(found + 2, 1, 1, CONFIG.HEADERS.length).setValues([values]);
-  else sh.appendRow(values);
+    return json_({
+      success: false,
+      message: "Action POST tidak dikenal."
+    });
 
-  if (oldFileId && oldFileId !== file.getId()) {
-    try { DriveApp.getFileById(oldFileId).setTrashed(true); } catch (err) { console.warn('Foto lama tidak dapat dipindahkan ke sampah: ' + oldFileId); }
-  }
-  return { success: true, productCode: code, fileId: file.getId(), fileName: file.getName(), mimeType: mime, updatedAt: now.toISOString(), status: 'SUDAH FOTO' };
-}
-
-function deletePhoto_(productCode) {
-  const code = String(productCode || '').trim();
-  if (!code) throw new Error('productCode wajib diisi.');
-  const sh = sheet_();
-  const last = sh.getLastRow();
-  if (last <= 1) return { success: true, productCode: code, deleted: false };
-  const rows = sh.getRange(2, 1, last - 1, CONFIG.HEADERS.length).getValues();
-  const rowIndex = rows.findIndex(r => String(r[0] || '').trim() === code);
-  if (rowIndex < 0) return { success: true, productCode: code, deleted: false };
-  const fileId = String(rows[rowIndex][1] || '');
-  if (fileId) {
-    try { DriveApp.getFileById(fileId).setTrashed(true); }
-    catch (err) { console.warn('File foto tidak ditemukan atau tidak dapat dipindahkan ke sampah: ' + fileId); }
-  }
-  sh.deleteRow(rowIndex + 2);
-  return { success: true, productCode: code, deleted: true, fileTrashed: !!fileId };
-}
-
-function listIndex_() {
-  const sh = sheet_();
-  const last = sh.getLastRow();
-  const photos = {};
-  if (last > 1) {
-    sh.getRange(2, 1, last - 1, CONFIG.HEADERS.length).getValues().forEach(r => {
-      const code = String(r[0] || '').trim();
-      if (!code || !r[1]) return;
-      photos[code] = {
-        fileId: String(r[1]), fileName: String(r[2] || ''),
-        mimeType: String(r[3] || ''), updatedAt: r[4] instanceof Date ? r[4].toISOString() : String(r[4] || ''),
-        status: 'SUDAH FOTO'
-      };
+  } catch (err) {
+    return json_({
+      success: false,
+      message: String(err.message || err)
     });
   }
-  return { success: true, photos, count: Object.keys(photos).length, sheet: CONFIG.SHEET_NAME };
 }
 
-function json_(value) {
-  return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
+/* =========================
+   SECURITY
+========================= */
+
+function verifySecret_(provided) {
+  const secret = PropertiesService
+    .getScriptProperties()
+    .getProperty("WAREHOUSE_PHOTO_INDEX_SECRET");
+
+  if (!secret || String(provided || "") !== secret) {
+    throw new Error("Akses ditolak. Secret tidak valid.");
+  }
 }
 
-/** Run once manually from Apps Script editor to create the index tab. */
+/* =========================
+   SPREADSHEET
+========================= */
+
+function getSheet_() {
+  const ss = SpreadsheetApp.openById(
+    CONFIG.SPREADSHEET_ID
+  );
+
+  let sheet = ss.getSheetByName(CONFIG.SHEET_NAME);
+
+  if (!sheet) {
+    sheet = ss.insertSheet(CONFIG.SHEET_NAME);
+  }
+
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(HEADERS);
+  }
+
+  return sheet;
+}
+
+function listPhotos_() {
+  const sheet = getSheet_();
+  const values = sheet.getDataRange().getValues();
+
+  const photos = {};
+
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+
+    const code = String(row[0] || "").trim();
+    const fileId = String(row[1] || "").trim();
+
+    if (!code || !fileId || row[6] === "DELETED") {
+      continue;
+    }
+
+    photos[code] = {
+      productCode: code,
+      fileId: fileId,
+      fileName: String(row[2] || ""),
+      mimeType: String(row[3] || ""),
+      uploadedAt: row[4] || "",
+      updatedAt: row[5] || ""
+    };
+  }
+
+  return {
+    success: true,
+    photos: photos,
+    count: Object.keys(photos).length
+  };
+}
+
+/* =========================
+   DRIVE
+========================= */
+
+function getFolder_() {
+  return DriveApp.getFolderById(
+    CONFIG.DRIVE_FOLDER_ID
+  );
+}
+
+function findPhotoByCode_(productCode) {
+  const sheet = getSheet_();
+  const values = sheet.getDataRange().getValues();
+
+  for (let i = values.length - 1; i >= 1; i--) {
+    if (
+      String(values[i][0]).trim() === productCode &&
+      String(values[i][6]) !== "DELETED"
+    ) {
+      return {
+        row: i + 1,
+        fileId: String(values[i][1] || "")
+      };
+    }
+  }
+
+  return null;
+}
+
+/* =========================
+   UPLOAD / EDIT
+========================= */
+
+function uploadPhoto_(body) {
+  const productCode = String(
+    body.productCode || ""
+  ).trim();
+
+  if (!productCode) {
+    throw new Error("Product Code wajib diisi.");
+  }
+
+  if (!/^[a-zA-Z0-9._-]{1,100}$/.test(productCode)) {
+    throw new Error("Format Product Code tidak valid.");
+  }
+
+  const mimeType = String(
+    body.mimeType || "image/jpeg"
+  ).toLowerCase();
+
+  if (mimeType !== "image/jpeg") {
+    throw new Error("Foto harus berformat JPEG.");
+  }
+
+  const base64 = String(
+    body.imageBase64 || ""
+  ).replace(/^data:[^;]+;base64,/, "");
+
+  if (!base64) {
+    throw new Error("Data foto kosong.");
+  }
+
+  const bytes = Utilities.base64Decode(base64);
+
+  if (bytes.length > CONFIG.MAX_FILE_SIZE) {
+    throw new Error("Ukuran foto melebihi 200 KB.");
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+
+  try {
+    const folder = getFolder_();
+    const sheet = getSheet_();
+
+    const old = findPhotoByCode_(productCode);
+
+    const fileName = "DISPLAY_" + productCode + ".jpg";
+
+    const blob = Utilities.newBlob(
+      bytes,
+      "image/jpeg",
+      fileName
+    );
+
+    // Buat file baru terlebih dahulu agar file lama
+    // tetap aman jika proses upload gagal.
+    const newFile = folder.createFile(blob);
+
+    newFile.setDescription(
+      "PDA Mini Warehouse Display\nProduct Code: " +
+      productCode
+    );
+
+    // Foto Warehouse menggunakan URL Drive langsung.
+    // Batalkan upload jika akses publik ditolak kebijakan Google Workspace.
+    try {
+      newFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (sharingError) {
+      newFile.setTrashed(true);
+      throw new Error("Gagal mengaktifkan akses publik foto. Periksa kebijakan berbagi Google Drive: " + sharingError.message);
+    }
+
+    try {
+      const now = new Date();
+
+      if (old) {
+        sheet.getRange(old.row, 2, 1, 6).setValues([[
+          newFile.getId(),
+          newFile.getName(),
+          "image/jpeg",
+          sheet.getRange(old.row, 5).getValue() || now,
+          now,
+          "ACTIVE"
+        ]]);
+      } else {
+        sheet.appendRow([
+          productCode,
+          newFile.getId(),
+          newFile.getName(),
+          "image/jpeg",
+          now,
+          now,
+          "ACTIVE"
+        ]);
+      }
+
+      SpreadsheetApp.flush();
+
+    } catch (indexError) {
+      newFile.setTrashed(true);
+      throw indexError;
+    }
+
+    // File lama baru dipindahkan ke Trash setelah
+    // file baru dan index berhasil disimpan.
+    if (old && old.fileId && old.fileId !== newFile.getId()) {
+      try {
+        DriveApp.getFileById(old.fileId).setTrashed(true);
+      } catch (cleanupError) {
+        console.warn("Cleanup file lama gagal: " + cleanupError);
+      }
+    }
+
+    return {
+      success: true,
+      productCode: productCode,
+      photo: {
+        fileId: newFile.getId(),
+        fileName: newFile.getName(),
+        mimeType: "image/jpeg",
+        updatedAt: new Date().toISOString()
+      },
+      sizeBytes: bytes.length
+    };
+
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* =========================
+   GET PHOTO
+========================= */
+
+function getPhoto_(fileId) {
+  fileId = String(fileId || "").trim();
+
+  if (!fileId) {
+    throw new Error("File ID wajib diisi.");
+  }
+
+  // Pastikan file berada di folder Warehouse.
+  const folder = getFolder_();
+  const iterator = folder.getFilesByName("__unused__");
+
+  const file = DriveApp.getFileById(fileId);
+
+  let belongsToFolder = false;
+  const parents = file.getParents();
+
+  while (parents.hasNext()) {
+    if (parents.next().getId() === CONFIG.DRIVE_FOLDER_ID) {
+      belongsToFolder = true;
+      break;
+    }
+  }
+
+  if (!belongsToFolder || file.isTrashed()) {
+    throw new Error("Foto tidak ditemukan di folder Warehouse.");
+  }
+
+  const blob = file.getBlob();
+  const bytes = blob.getBytes();
+
+  if (bytes.length > CONFIG.MAX_FILE_SIZE) {
+    throw new Error("File foto melebihi batas 200 KB.");
+  }
+
+  return {
+    success: true,
+    fileId: fileId,
+    fileName: file.getName(),
+    mimeType: blob.getContentType(),
+    imageBase64: Utilities.base64Encode(bytes)
+  };
+}
+
+/* =========================
+   DELETE PHOTO
+========================= */
+
+function deletePhoto_(productCode) {
+  productCode = String(productCode || "").trim();
+
+  if (!productCode) {
+    throw new Error("Product Code wajib diisi.");
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+
+  try {
+    const sheet = getSheet_();
+    const old = findPhotoByCode_(productCode);
+
+    if (!old) {
+      throw new Error("Foto tidak ditemukan.");
+    }
+
+    // Hapus index dahulu. Jika gagal, file Drive tetap aman.
+    sheet.deleteRow(old.row);
+    SpreadsheetApp.flush();
+
+    if (old.fileId) {
+      try {
+        DriveApp.getFileById(old.fileId).setTrashed(true);
+      } catch (err) {
+        console.warn("File Drive gagal dipindahkan ke Trash: " + err);
+      }
+    }
+
+    return {
+      success: true,
+      productCode: productCode,
+      deleted: true
+    };
+
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* =========================
+   DRIVE SYNC
+========================= */
+
+function syncDrivePhotos_() {
+  const folder = getFolder_();
+  const sheet = getSheet_();
+
+  const files = folder.getFiles();
+  const existing = {};
+
+  const values = sheet.getDataRange().getValues();
+
+  for (let i = 1; i < values.length; i++) {
+    const code = String(values[i][0] || "").trim();
+
+    if (code) {
+      existing[code] = i + 1;
+    }
+  }
+
+  let added = 0;
+  let updated = 0;
+  let sharingFailed = 0;
+  const now = new Date();
+
+  while (files.hasNext()) {
+    const file = files.next();
+
+    if (file.isTrashed()) continue;
+
+    const name = file.getName();
+    const description = file.getDescription() || "";
+
+    let code = "";
+
+    const descriptionMatch = description.match(
+      /Product Code:\s*([^\r\n]+)/i
+    );
+
+    if (descriptionMatch) {
+      code = descriptionMatch[1].trim();
+    } else {
+      const nameMatch = name.match(
+        /^DISPLAY_(.+)\.(?:jpe?g|png|webp)$/i
+      );
+
+      if (nameMatch) {
+        code = nameMatch[1].trim();
+      }
+    }
+
+    if (!code) continue;
+
+    // Pastikan foto lama yang ditemukan saat sinkronisasi juga dapat dibuka publik.
+    try {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (sharingError) {
+      sharingFailed++;
+      console.warn("Izin publik gagal untuk " + file.getId() + ": " + sharingError);
+    }
+
+    const row = [
+      code,
+      file.getId(),
+      name,
+      file.getMimeType(),
+      now,
+      now,
+      "ACTIVE"
+    ];
+
+    if (existing[code]) {
+      const rowNumber = existing[code];
+
+      // Hindari menimpa jika fileId tidak berubah.
+      if (
+        String(values[rowNumber - 1][1]) !== file.getId()
+      ) {
+        sheet.getRange(rowNumber, 1, 1, 7).setValues([row]);
+        updated++;
+      }
+
+    } else {
+      sheet.appendRow(row);
+      added++;
+    }
+  }
+
+  SpreadsheetApp.flush();
+
+  return {
+    success: true,
+    message: "Sinkronisasi selesai.",
+    added: added,
+    updated: updated,
+    sharingFailed: sharingFailed,
+    total: sheet.getLastRow() - 1
+  };
+}
+
+/* =========================
+   MANUAL SYNC
+========================= */
+
+function syncWarehousePhotoIndex() {
+  const result = syncDrivePhotos_();
+  Logger.log(JSON.stringify(result));
+  return result;
+}
+
+/* =========================
+   SETUP
+========================= */
+
 function setupWarehousePhotoIndex() {
-  sheet_();
+  const sheet = getSheet_();
+
+  sheet.setFrozenRows(1);
+
+  sheet.getRange(1, 1, 1, HEADERS.length)
+    .setFontWeight("bold");
+
+  const props = PropertiesService.getScriptProperties();
+
+  if (!props.getProperty("WAREHOUSE_PHOTO_INDEX_SECRET")) {
+    throw new Error(
+      "Tambahkan WAREHOUSE_PHOTO_INDEX_SECRET terlebih dahulu di Project Settings > Script Properties."
+    );
+  }
+
+  Logger.log("Warehouse Photo Index V3 siap.");
+}
+
+/* =========================
+   JSON RESPONSE
+========================= */
+
+function json_(data) {
+  return ContentService
+    .createTextOutput(JSON.stringify(data))
+    .setMimeType(ContentService.MimeType.JSON);
 }
