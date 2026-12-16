@@ -31,7 +31,7 @@ function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     assertSecret_(body.secret);
-    if (body.action === 'upsert') return json_(upsertPhoto_(body.photo || {}));
+    if (body.action === 'upsert') return json_(upsertPhoto_(body));
     if (body.action === 'delete') return json_(deletePhoto_(body.productCode || ''));
     if (body.action === 'sync') return json_(syncDrivePhotos_());
     return json_({ success: false, message: 'Action tidak dikenal.' });
@@ -82,6 +82,8 @@ function syncDrivePhotos_() {
     if (!/^image\/(jpeg|png|webp)$/i.test(mime)) { skipped++; continue; }
     const code = codeFromFile_(file);
     if (!code) { skipped++; continue; }
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
+    catch (sharingError) { console.warn('Izin publik gagal untuk ' + file.getId() + ': ' + sharingError); }
     const values = [[code, file.getId(), file.getName(), mime, file.getDateCreated(), now, 'SUDAH FOTO']];
     const row = byCode.get(code);
     if (row) {
@@ -97,16 +99,34 @@ function syncDrivePhotos_() {
 
 function upsertPhoto_(photo) {
   const code = String(photo.productCode || '').trim();
-  const id = String(photo.fileId || '').trim();
-  if (!code || !id) throw new Error('productCode dan fileId wajib diisi.');
+  const mime = String(photo.mimeType || '').toLowerCase();
+  const encoded = String(photo.imageBase64 || '').replace(/^data:[^;]+;base64,/, '');
+  const fileName = String(photo.fileName || ('DISPLAY_' + code + '.jpg'));
+  if (!code || !encoded) throw new Error('productCode dan imageBase64 wajib diisi.');
+  if (mime !== 'image/jpeg') throw new Error('Foto Warehouse harus berformat JPEG.');
+  const bytes = Utilities.base64Decode(encoded);
+  if (!bytes.length || bytes.length > 200 * 1024) throw new Error('Ukuran foto maksimal 200 KB.');
+
   const sh = sheet_();
   const last = sh.getLastRow();
   const rows = last > 1 ? sh.getRange(2, 1, last - 1, CONFIG.HEADERS.length).getValues() : [];
   const found = rows.findIndex(r => String(r[0]).trim() === code);
-  const values = [code, id, String(photo.fileName || ''), String(photo.mimeType || ''), photo.uploadedAt ? new Date(photo.uploadedAt) : new Date(), new Date(), 'SUDAH FOTO'];
+  const oldFileId = found >= 0 ? String(rows[found][1] || '') : '';
+  const folder = DriveApp.getFolderById(CONFIG.DRIVE_FOLDER_ID);
+  const blob = Utilities.newBlob(bytes, mime, fileName);
+  const file = folder.createFile(blob);
+  file.setDescription('Product Code: ' + code);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+  const now = new Date();
+  const values = [code, file.getId(), file.getName(), mime, now, now, 'SUDAH FOTO'];
   if (found >= 0) sh.getRange(found + 2, 1, 1, CONFIG.HEADERS.length).setValues([values]);
   else sh.appendRow(values);
-  return { success: true, productCode: code, status: 'SUDAH FOTO' };
+
+  if (oldFileId && oldFileId !== file.getId()) {
+    try { DriveApp.getFileById(oldFileId).setTrashed(true); } catch (err) { console.warn('Foto lama tidak dapat dipindahkan ke sampah: ' + oldFileId); }
+  }
+  return { success: true, productCode: code, fileId: file.getId(), fileName: file.getName(), mimeType: mime, updatedAt: now.toISOString(), status: 'SUDAH FOTO' };
 }
 
 function deletePhoto_(productCode) {
@@ -118,8 +138,13 @@ function deletePhoto_(productCode) {
   const rows = sh.getRange(2, 1, last - 1, CONFIG.HEADERS.length).getValues();
   const rowIndex = rows.findIndex(r => String(r[0] || '').trim() === code);
   if (rowIndex < 0) return { success: true, productCode: code, deleted: false };
+  const fileId = String(rows[rowIndex][1] || '');
+  if (fileId) {
+    try { DriveApp.getFileById(fileId).setTrashed(true); }
+    catch (err) { console.warn('File foto tidak ditemukan atau tidak dapat dipindahkan ke sampah: ' + fileId); }
+  }
   sh.deleteRow(rowIndex + 2);
-  return { success: true, productCode: code, deleted: true };
+  return { success: true, productCode: code, deleted: true, fileTrashed: !!fileId };
 }
 
 function listIndex_() {
