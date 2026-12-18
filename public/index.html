@@ -1538,6 +1538,22 @@ html.dsh-standalone-menu #mainApp>.panel-container{
   padding-right:clamp(10px,1.5vw,24px)!important;
   box-sizing:border-box!important;
 }
+/* Embedded dashboard panels have a legacy fixed left offset for the sidebar.
+   Remove that offset only in standalone new-tab mode. */
+html.dsh-standalone-menu #mainApp > .panel-container.dsh-embedded-panel,
+html.dsh-standalone-menu #mainApp > .panel-container.dsh-embedded-panel.active{
+  left:0!important;
+  right:0!important;
+  width:auto!important;
+  min-width:0!important;
+  max-width:none!important;
+  margin:0!important;
+}
+html.dsh-standalone-menu #mainApp > .panel-container.dsh-embedded-panel > iframe.dsh-embedded-frame{
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
 </style>
 <script>
 (function(){
