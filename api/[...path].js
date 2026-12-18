@@ -476,8 +476,8 @@ async function callWarehousePhotoIndex(action, payload = {}) {
  
 async function callSeasonalPhotoIndex(action, payload = {}) {
   const gasUrl = String(process.env.SEASONAL_PHOTO_INDEX_GAS_URL || "").trim();
-  const secret = String(process.env.SEASONAL_PHOTO_INDEX_SECRET || "").trim();
-  if (!gasUrl || !secret) throw new Error("SEASONAL_PHOTO_INDEX_GAS_URL atau SEASONAL_PHOTO_INDEX_SECRET belum diatur di Vercel Backup.");
+  const secret = String(process.env.WAREHOUSE_PHOTO_INDEX_SECRET || "").trim();
+  if (!gasUrl || !secret) throw new Error("SEASONAL_PHOTO_INDEX_GAS_URL atau WAREHOUSE_PHOTO_INDEX_SECRET belum diatur di Vercel Backup.");
   const isRead = ["list", "health", "sync", "get"].includes(action);
   const url = new URL(gasUrl);
   if (isRead) {
