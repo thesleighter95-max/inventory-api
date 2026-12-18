@@ -4076,7 +4076,7 @@ function restoreSession(){
     loadMaintenanceStatus();loadPwResetRequests();
   }else{
     currentUserNameInv=sess.n;currentUsernameRaw=sess.u;isAdmin=false;
-    $("mainApp").classList.remove("hidden");setMarquee(true);dshSyncMenuPath("inventory");
+    $("mainApp").classList.remove("hidden");setMarquee(true);
     renderUserNav();dshApplyInitialMenuPath();updateUserInfo(sess.n);tampilkanUpdate();
     updateBBLMSyncDisplay();fetchDataExp();fetchBBLM();getUOMData();fetchBBLMStatus();
   }
@@ -4103,7 +4103,7 @@ function completeAdminLogin(pass,offerSetup){
   ADMIN_PASSWORD=pass;
   currentUserNameInv="Admin";currentUsernameRaw="admin";isAdmin=true;
   kirimLog("admin");kirimAktivitas("login","Admin login");
-  $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);dshSyncMenuPath("inventory");
+  $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);
   renderAdminNav();dshApplyInitialMenuPath();updateUserInfo("Admin");tampilkanUpdate();updateBBLMSyncDisplay();
   fetchDataExp();loadAdminData();fetchBBLM();getUOMData();fetchBBLMStatus();loadPwResetRequests();
   if(typeof checkMorningReset==="function")checkMorningReset();
