@@ -4386,8 +4386,8 @@ function doUserLogin(namaLengkap,user,accessToken,nieToken){
   sessionSave(namaLengkap,user,false,accessToken,nieToken);
   recordAccessSource(accessToken);
   if(window.dshRegisterPush)window.dshRegisterPush();
-  $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);dshSyncMenuPath("inventory");
-  renderUserNav();updateUserInfo(namaLengkap);tampilkanUpdate();updateBBLMSyncDisplay();fetchDataExp();fetchBBLM();getUOMData();fetchBBLMStatus();
+  $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);
+  renderUserNav();dshApplyInitialMenuPath();updateUserInfo(namaLengkap);tampilkanUpdate();updateBBLMSyncDisplay();fetchDataExp();fetchBBLM();getUOMData();fetchBBLMStatus();
   // Cek lokasi user setelah login berhasil (silent — tidak blokir akses)
   (function kirimLokasiUser(username){
     function kirimKeServer(lat,lng,accuracy,source){
