@@ -37,9 +37,12 @@ function doGet(e) {
 
     if (action === "health") {
       result = { success: true, service: "PDA MINI SEASONAL PHOTO INDEX", version: "V2" };
-    } else if (action === "sync" || action === "list") {
-      // List always syncs Drive first so legacy files are discovered automatically.
-      syncDrivePhotos_();
+    } else if (action === "sync") {
+      // Full Drive scan is reserved for an explicit manual sync.
+      const syncResult = syncDrivePhotos_();
+      result = Object.assign(syncResult, listPhotos_());
+    } else if (action === "list") {
+      // Fast path: read the existing index only; uploads/deletes maintain it.
       result = listPhotos_();
     } else {
       result = { success: false, message: "Action GET tidak dikenal." };
