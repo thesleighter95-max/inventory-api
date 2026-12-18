@@ -46,7 +46,7 @@ function visibleColumnIndexes(categoryRows){const cols=headers.map((head,i)=>({h
 function salesAmountPeriodLabel(header){const s=String(header??'').trim();const m=s.match(/^sales\s*amount\s+(.+)$/i);return m?m[1].trim():'';}
 function isSalesAmountMergePeriod(header){const p=salesAmountPeriodLabel(header).toLowerCase().replace(/\s+/g,' ');return /^(des|dec)\s+2025$/.test(p)||/^(jan|januari)\s+2026$/.test(p)||/^(feb|februari)\s+2026$/.test(p)||/^(mar|maret)\s+2026$/.test(p);}
 function sessionToken(){try{const raw=localStorage.getItem('inv_sess_v1');if(!raw)return '';const session=JSON.parse(decodeURIComponent(escape(atob(raw))));return session?String(session.t||''):''}catch(e){return '';}}
-const SEASONAL_PHOTO_GAS_URL='PASTE_SEASONAL_GAS_WEB_APP_URL_HERE';
+const SEASONAL_PHOTO_GAS_URL='https://script.google.com/macros/s/AKfycbzIX8hperxU1GEGu7fPHbZ2Y-IWQ2njesn4Ni5EpKv7Ai_yQoz3YvkvaH1yqNBwWafJ/exec';
 function seasonalGasReady(){return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(SEASONAL_PHOTO_GAS_URL);}
 function seasonalGasGet(action,extra={}){
  if(!seasonalGasReady())return Promise.reject(new Error('URL Google Apps Script Seasonal belum dipasang.'));
