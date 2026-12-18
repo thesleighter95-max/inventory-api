@@ -6071,12 +6071,25 @@ function whRestoreArticle(key){var item=whState.archived.find(function(x){return
 function whRenderAuditLogs(){var body=document.getElementById("whAuditBody");if(body)body.innerHTML=(whState.logs||[]).map(function(x){return '<tr><td>'+whEsc(x.createdAt?new Date(x.createdAt).toLocaleString("id-ID"):"")+'</td><td>'+whEsc(x.operator)+'</td><td>'+whEsc(x.action)+'</td><td>'+whEsc(x.productCode)+' — '+whEsc(x.productName)+'</td><td>'+whEsc(x.sector)+'</td><td>'+whEsc(x.field)+'</td><td>'+whEsc(x.oldValue)+'</td><td>'+whEsc(x.newValue)+'</td><td>'+whEsc(x.reason)+'</td></tr>';}).join("")||'<tr><td colspan="9">Belum ada aktivitas.</td></tr>';var archived=document.getElementById("whArchivedBody");if(archived)archived.innerHTML=(whState.archived||[]).map(function(x){var k=encodeURIComponent(x.key);return '<tr><td>'+whEsc(x.productCode)+'</td><td>'+whEsc(x.productName)+'</td><td>'+whEsc(x.sector)+'</td><td>'+whFmt(x.baselineQty)+'</td><td><button type="button" class="wh-btn" onclick="whRestoreArticle(decodeURIComponent(\''+k+'\'))">Pulihkan</button></td></tr>';}).join("")||'<tr><td colspan="5">Tidak ada artikel yang diarsipkan.</td></tr>';}
 
 function whAddManualArticle(){var sector=whSelectedSector(),code=String(document.getElementById("whNewCode").value||"").trim(),barcode=String(document.getElementById("whNewBarcode").value||"").trim(),name=String(document.getElementById("whNewName").value||"").trim(),status=document.getElementById("whFormMessage");if(!sector){status.textContent="Pilih alamat terlebih dahulu.";return;}if(!code||!name){status.textContent="Kode dan nama artikel wajib diisi.";return;}whPost({action:"addArticle",sector:sector,productCode:code,barcode:barcode,productName:name,qty:0,note:"Penambahan artikel manual"}).then(function(d){status.textContent="Artikel manual ditambahkan dengan stok 0. Pilih barisnya untuk transaksi.";["whNewCode","whNewBarcode","whNewName","whNewQty"].forEach(function(id){document.getElementById(id).value="";});return whLoadData().then(function(){whState.pendingItem=null;whSelectArticle(d.item.key);});}).catch(function(e){status.textContent="Gagal menambah artikel: "+e.message;});}
-function switchMainTab(tab){
+function dshSyncMenuPath(tab){
+  var target=tab==="inventory"?"/inventory":"/";
+  if(window.location.pathname!==target){
+    try{window.history.pushState({dshMenu:tab},"",target+window.location.search+window.location.hash);}catch(e){}
+  }
+}
+window.addEventListener("popstate",function(){
+  var path=window.location.pathname.replace(/\\/+$/,"")||"/";
+  if(path==="/"||path==="/inventory"){
+    switchMainTab("inventory",true);
+  }
+});
+function switchMainTab(tab,fromHistory){
   var warehousePanel=document.getElementById("dshAstWarehousePanel");
   if(!warehousePdaLeaveApproved && tab!=="astWarehouse" && warehousePanel && warehousePanel.classList.contains("active")){
     showWarehousePdaLeavePrompt(tab);
     return;
   }
+  if(!fromHistory)dshSyncMenuPath(tab);
   closeDshSideMenuAfterNav();
   /* Sidebar hanya disembunyikan selama panel Absensi aktif. */
   if(tab!=="absensi")document.body.classList.remove("dsh-absensi-focus");
