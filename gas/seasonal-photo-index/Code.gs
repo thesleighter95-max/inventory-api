@@ -31,49 +31,88 @@ const HEADERS = [
 function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
-    verifySecret_(p.secret);
-    const action = String(p.action || "health").toLowerCase();
+    verifyPdaSession_(p.sessionToken);
+    const action = String(p.action || "list").toLowerCase();
+    let result;
 
     if (action === "health") {
-      return json_({ success: true, service: "PDA MINI SEASONAL PHOTO INDEX", version: "V1" });
+      result = { success: true, service: "PDA MINI SEASONAL PHOTO INDEX", version: "V2" };
+    } else if (action === "sync" || action === "list") {
+      // List always syncs Drive first so legacy files are discovered automatically.
+      syncDrivePhotos_();
+      result = listPhotos_();
+    } else {
+      result = { success: false, message: "Action GET tidak dikenal." };
     }
-    if (action === "sync") return json_(syncDrivePhotos_());
-    if (action === "list") return json_(listPhotos_());
-    if (action === "get") return json_(getPhoto_(p.fileId));
 
-    return json_({ success: false, message: "Action GET tidak dikenal." });
+    return jsonp_(result, p.callback);
   } catch (err) {
-    return json_({ success: false, message: String(err.message || err) });
+    const p = (e && e.parameter) || {};
+    return jsonp_({ success: false, message: String(err.message || err) }, p.callback);
   }
 }
 
 function doPost(e) {
+  const p = (e && e.parameter) || {};
+  let result;
   try {
-    const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
-    verifySecret_(body.secret);
-    const action = String(body.action || "").toLowerCase();
-
-    if (action === "upload" || action === "upsert") return json_(uploadPhoto_(body));
-    if (action === "delete") return json_(deletePhoto_(body.productCode));
-    if (action === "sync") return json_(syncDrivePhotos_());
-
-    return json_({ success: false, message: "Action POST tidak dikenal." });
+    verifyPdaSession_(p.sessionToken);
+    const action = String(p.action || "").toLowerCase();
+    if (action === "upload" || action === "upsert") {
+      result = uploadPhoto_(p);
+    } else if (action === "delete") {
+      result = deletePhoto_(p.productCode);
+    } else {
+      throw new Error("Action POST tidak dikenal.");
+    }
   } catch (err) {
-    return json_({ success: false, message: String(err.message || err) });
+    result = { success: false, message: String(err.message || err) };
   }
+  return postMessageHtml_(result, p.nonce);
 }
 
-function verifySecret_(provided) {
-  const expected = PropertiesService.getScriptProperties().getProperty("WAREHOUSE_PHOTO_INDEX_SECRET");
-  if (!expected || String(provided || "") !== expected) {
-    throw new Error("Akses ditolak. Seasonal secret tidak valid.");
+function verifyPdaSession_(token) {
+  const secret = PropertiesService.getScriptProperties().getProperty("PDA_SESSION_SECRET");
+  if (!secret || !token) throw new Error("Autentikasi PDA belum dikonfigurasi.");
+  const parts = String(token).split(".");
+  if (parts.length !== 2) throw new Error("Token sesi PDA tidak valid.");
+  const signatureBytes = Utilities.computeHmacSha256Signature(parts[0], secret);
+  const expected = Utilities.base64EncodeWebSafe(signatureBytes).replace(/=+$/, "");
+  if (expected !== parts[1]) throw new Error("Tanda tangan sesi PDA tidak valid.");
+  const payloadText = Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString();
+  const payload = JSON.parse(payloadText);
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.iss !== "pda-mini" || !payload.sub || !payload.exp ||
+      payload.exp <= now || payload.iat > now + 60) {
+    throw new Error("Sesi PDA sudah tidak berlaku. Silakan login kembali.");
   }
+  return payload;
+}
+
+function jsonp_(data, callback) {
+  callback = String(callback || "");
+  if (!/^[A-Za-z_$][0-9A-Za-z_$]{0,80}$/.test(callback)) {
+    throw new Error("Callback JSONP tidak valid.");
+  }
+  return ContentService.createTextOutput(callback + "(" + JSON.stringify(data) + ");")
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+
+function postMessageHtml_(data, nonce) {
+  const safeData = JSON.stringify({ type: "pda-seasonal-result", nonce: String(nonce || ""), data: data })
+    .replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+  return HtmlService.createHtmlOutput(
+    "<!doctype html><html><head><meta charset='utf-8'></head><body><script>parent.postMessage(" +
+    safeData + ", '*');</script></body></html>"
+  ).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function getFolder_() {
   const folders = DriveApp.getFoldersByName(CONFIG.DRIVE_FOLDER_NAME);
   if (!folders.hasNext()) throw new Error("Folder DSH_SEASONAL_DISPLAY tidak ditemukan. Tidak ada folder baru yang dibuat.");
-  return folders.next();
+  const folder = folders.next();
+  if (folders.hasNext()) throw new Error("Ditemukan lebih dari satu folder bernama DSH_SEASONAL_DISPLAY. Pastikan folder yang benar sebelum melanjutkan.");
+  return folder;
 }
 
 function getSheet_() {
@@ -177,7 +216,9 @@ function listPhotos_() {
       fileId: fileId,
       fileName: String(row[2] || ""),
       mimeType: String(row[3] || ""),
-      updatedAt: row[5] || row[4] || ""
+      updatedAt: row[5] || row[4] || "",
+      viewUrl: "https://drive.google.com/uc?export=view&id=" + encodeURIComponent(fileId),
+      thumbnailUrl: "https://drive.google.com/thumbnail?id=" + encodeURIComponent(fileId) + "&sz=w320"
     };
   }
   return { success: true, photos: photos, count: Object.keys(photos).length };
