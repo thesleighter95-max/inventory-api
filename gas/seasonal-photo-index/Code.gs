@@ -6,7 +6,7 @@
  * Does not modify Warehouse Only files, sheet, or script properties.
  *
  * Existing files are indexed by names such as SEASONAL_1005967000.jpg.
- * Existing photos may be larger than 200 KB; reads allow up to 5 MB.
+ * Existing photos may be larger than 200 KB; legacy Drive images are displayed directly from Drive.
  * New uploads remain JPEG and max 200 KB.
  */
 
@@ -102,7 +102,7 @@ function postMessageHtml_(data, nonce) {
   const safeData = JSON.stringify({ type: "pda-seasonal-result", nonce: String(nonce || ""), data: data })
     .replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
   return HtmlService.createHtmlOutput(
-    "<!doctype html><html><head><meta charset='utf-8'></head><body><script>parent.postMessage(" +
+    "<!doctype html><html><head><meta charset='utf-8'></head><body><script>window.top.postMessage(" +
     safeData + ", '*');</script></body></html>"
   ).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
