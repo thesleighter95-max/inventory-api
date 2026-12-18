@@ -1518,6 +1518,30 @@ body:has(#mainApp > .dsh-embedded-panel.active) { padding:0 !important; }
 </style>
 
 <link rel="stylesheet" href="/pop.css?v=20261115fix5">
+<style id="dsh-standalone-menu-layout">
+/* Tab yang dibuka melalui Open link in new tab: sembunyikan sidebar dan lebarkan konten. */
+html.dsh-standalone-menu #bottomNav,
+html.dsh-standalone-menu #sideMenuToggle,
+html.dsh-standalone-menu #sideMenuBackdrop{display:none!important;}
+html.dsh-standalone-menu #mainApp>.panel-container{
+  margin-left:0!important;
+  margin-right:auto!important;
+  width:100%!important;
+  max-width:none!important;
+  padding-left:clamp(10px,1.5vw,24px)!important;
+  padding-right:clamp(10px,1.5vw,24px)!important;
+  box-sizing:border-box!important;
+}
+</style>
+<script>
+(function(){
+  try{
+    if(new URLSearchParams(window.location.search).get("dshStandalone")==="1"){
+      document.documentElement.classList.add("dsh-standalone-menu");
+    }
+  }catch(e){}
+})();
+</script>
 </head>
 
 <body class="pb-24 pt-4" style="padding-top:52px;">
@@ -6109,7 +6133,7 @@ function dshInstallMenuLinks(){
     item.style.position="relative";
     var link=document.createElement("a");
     link.className="dsh-menu-route";
-    link.href=DSH_MENU_PATHS[tab];
+    link.href=DSH_MENU_PATHS[tab]+"?dshStandalone=1";
     link.setAttribute("aria-label","Buka "+(item.innerText||tab).trim());
     link.style.cssText="position:absolute;inset:0;z-index:5;display:block;color:inherit;text-decoration:none;";
     link.addEventListener("click",function(event){
