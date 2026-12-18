@@ -4076,7 +4076,7 @@ function restoreSession(){
     loadMaintenanceStatus();loadPwResetRequests();
   }else{
     currentUserNameInv=sess.n;currentUsernameRaw=sess.u;isAdmin=false;
-    $("mainApp").classList.remove("hidden");setMarquee(true);
+    $("mainApp").classList.remove("hidden");setMarquee(true);dshSyncMenuPath("inventory");
     renderUserNav();updateUserInfo(sess.n);tampilkanUpdate();
     updateBBLMSyncDisplay();fetchDataExp();fetchBBLM();getUOMData();fetchBBLMStatus();
   }
@@ -4103,7 +4103,7 @@ function completeAdminLogin(pass,offerSetup){
   ADMIN_PASSWORD=pass;
   currentUserNameInv="Admin";currentUsernameRaw="admin";isAdmin=true;
   kirimLog("admin");kirimAktivitas("login","Admin login");
-  $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);
+  $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);dshSyncMenuPath("inventory");
   renderAdminNav();updateUserInfo("Admin");tampilkanUpdate();updateBBLMSyncDisplay();
   fetchDataExp();loadAdminData();fetchBBLM();getUOMData();fetchBBLMStatus();loadPwResetRequests();
   if(typeof checkMorningReset==="function")checkMorningReset();
@@ -4386,7 +4386,7 @@ function doUserLogin(namaLengkap,user,accessToken,nieToken){
   sessionSave(namaLengkap,user,false,accessToken,nieToken);
   recordAccessSource(accessToken);
   if(window.dshRegisterPush)window.dshRegisterPush();
-  $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);
+  $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);dshSyncMenuPath("inventory");
   renderUserNav();updateUserInfo(namaLengkap);tampilkanUpdate();updateBBLMSyncDisplay();fetchDataExp();fetchBBLM();getUOMData();fetchBBLMStatus();
   // Cek lokasi user setelah login berhasil (silent — tidak blokir akses)
   (function kirimLokasiUser(username){
