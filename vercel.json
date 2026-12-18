@@ -1,12 +1,20 @@
 {
   "rewrites": [
     {
+      "source": "/inventory",
+      "destination": "/index.html"
+    },
+    {
       "source": "/api/notifications/:path*",
       "destination": "/api/notifications/[...path]"
     },
     {
       "source": "/api/:path*",
       "destination": "/api/[...path]"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/index.html"
     }
   ]
 }
