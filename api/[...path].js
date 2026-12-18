@@ -484,6 +484,7 @@ async function driveApi(accessToken,url,options={}){
   if(!response.ok)throw new Error(data.error&&data.error.message?data.error.message:"Google Drive API gagal (HTTP "+response.status+").");
   return data;
 }
+function warehousePublicDrivePhotoUrl(fileId,size="full"){const id=String(fileId||"").trim();if(!id)return "";return "https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w"+(size==="thumb"?"240":"1600");}
 function drivePhotoProxyUrl(fileId,size="full"){
   const id=String(fileId||"").trim(),exp=Math.floor(Date.now()/1000)+30*24*60*60;
   const payload=id+"."+exp;
