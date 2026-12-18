@@ -6086,6 +6086,31 @@ function dshSyncMenuPath(tab){
     try{window.history.pushState({dshMenu:tab},"",target+window.location.search+window.location.hash);}catch(e){}
   }
 }
+// Dukungan buka menu di tab baru tanpa mengubah alur klik normal.
+function dshGetMenuHrefFromElement(el){
+  var item=el&&el.closest?el.closest("#navContainer .nav-item"):null;
+  if(!item)return "";
+  var handler=item.getAttribute("onclick")||"";
+  var match=handler.match(/switchMainTab\(['"]([^'"]+)['"]/);
+  if(!match)return "";
+  return DSH_MENU_PATHS[match[1]]||"";
+}
+document.addEventListener("click",function(event){
+  if(!(event.ctrlKey||event.metaKey))return;
+  var href=dshGetMenuHrefFromElement(event.target);
+  if(!href)return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  window.open(href,"_blank","noopener");
+},true);
+document.addEventListener("auxclick",function(event){
+  if(event.button!==1)return;
+  var href=dshGetMenuHrefFromElement(event.target);
+  if(!href)return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  window.open(href,"_blank","noopener");
+},true);
 window.addEventListener("popstate",function(){
   var path=window.location.pathname.replace(/\/+$/,"")||"/";
   var tab=DSH_PATH_MENUS[path]||"inventory";
