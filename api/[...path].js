@@ -473,35 +473,6 @@ async function callWarehousePhotoIndex(action, payload = {}) {
   return data;
 }
 
- 
-async function callSeasonalPhotoIndex(action, payload = {}) {
-  const gasUrl = String(process.env.SEASONAL_PHOTO_INDEX_GAS_URL || "").trim();
-  const secret = String(process.env.WAREHOUSE_PHOTO_INDEX_SECRET || "").trim();
-  if (!gasUrl || !secret) throw new Error("SEASONAL_PHOTO_INDEX_GAS_URL atau WAREHOUSE_PHOTO_INDEX_SECRET belum diatur di Vercel Backup.");
-  const isRead = ["list", "health", "sync", "get"].includes(action);
-  const url = new URL(gasUrl);
-  if (isRead) {
-    url.searchParams.set("action", action);
-    url.searchParams.set("secret", secret);
-    if (action === "get" && payload.fileId) url.searchParams.set("fileId", String(payload.fileId));
-  }
-  const response = await fetch(url.toString(), {
-    method: isRead ? "GET" : "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: isRead ? undefined : JSON.stringify({ action, secret, ...payload }),
-    redirect: "follow",
-    cache: "no-store",
-    signal: AbortSignal.timeout(25000)
-  });
-  const raw = await response.text();
-  let data;
-  try { data = JSON.parse(raw); } catch { throw new Error("Respons Seasonal Apps Script bukan JSON."); }
-  if (!response.ok || !data || data.success !== true) {
-    throw new Error(data && data.message ? data.message : "Seasonal Apps Script gagal.");
-  }
-  return data;
-}
-
 async function readWarehousePhotoIndex(){
   const raw=await vbFetch("pda-mini-warehouse-photos.json");if(raw===null)return {};
   try{const value=JSON.parse(raw);return value&&typeof value==="object"&&!Array.isArray(value)?value:{}}catch{throw new Error("Database indeks foto Warehouse rusak; penyimpanan dihentikan agar data tidak tertimpa.")}
@@ -520,13 +491,6 @@ function drivePhotoProxyUrl(fileId,size="full"){
   const sig=createHmac("sha256",PDA_SESSION_SECRET).update(payload).digest("base64url");
   return "/api/drive-photo?fileId="+encodeURIComponent(id)+"&exp="+exp+"&sig="+encodeURIComponent(sig)+"&size="+(size==="thumb"?"thumb":"full");
 }
-
-function seasonalDrivePhotoProxyUrl(fileId,size="full"){
-  const id=String(fileId||"").trim(),exp=Math.floor(Date.now()/1000)+30*24*60*60;
-  const sig=createHmac("sha256",PDA_SESSION_SECRET).update(id+"."+exp).digest("base64url");
-  return "/api/seasonal-drive-photo?fileId="+encodeURIComponent(id)+"&exp="+exp+"&sig="+encodeURIComponent(sig)+"&size="+(size==="thumb"?"thumb":"full");
-}
-
     // Google OAuth connection for Warehouse photo storage.
     if(path==="/warehouse-google-oauth/start"&&method==="GET"){
       const clientId=process.env.GOOGLE_OAUTH_CLIENT_ID||"",clientSecret=process.env.GOOGLE_OAUTH_CLIENT_SECRET||"";
@@ -616,78 +580,64 @@ function seasonalDrivePhotoProxyUrl(fileId,size="full"){
     if(path==="/seasonal-photos"&&(method==="GET"||method==="POST"||method==="DELETE")){
       const auth=String(req.headers.authorization||"");const token=auth.startsWith("Bearer ")?auth.slice(7):"";
       const session=verifyPdaSession(token);if(!session)return send({success:false,message:"Sesi PDA Mini tidak valid atau sudah berakhir. Silakan login kembali."},401);
-
+      const accessToken=await getGoogleDriveAccessToken();
+      const getSeasonalFolder=async()=>{
+        const q="name='DSH_SEASONAL_DISPLAY' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+        const found=await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files?"+new URLSearchParams({q,fields:"files(id,name)",pageSize:"10"}).toString());
+        if(found.files&&found.files.length)return found.files[0].id;
+        const created=await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files?fields=id,name",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"DSH_SEASONAL_DISPLAY",mimeType:"application/vnd.google-apps.folder",description:"DSH Seasonal Dashboard • Display photos"})});
+        if(!created.id)throw new Error("Folder Google Drive Seasonal tidak berhasil dibuat.");
+        return created.id;
+      };
+      const folderId=await getSeasonalFolder();
+      const listFiles=async()=>{
+        const files=[];let pageToken="";
+        do{
+          const params=new URLSearchParams({q:"'"+folderId+"' in parents and trashed=false",fields:"nextPageToken,files(id,name,mimeType,appProperties,modifiedTime)",pageSize:"1000"});
+          if(pageToken)params.set("pageToken",pageToken);
+          const page=await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files?"+params.toString());
+          files.push(...(page.files||[]));pageToken=page.nextPageToken||"";
+        }while(pageToken);
+        return files;
+      };
+      const codeOf=file=>{const metadataCode=String(file&&file.appProperties&&file.appProperties.productCode||"").trim();if(metadataCode)return metadataCode;const match=String(file&&file.name||"").match(/^SEASONAL_(.+)\.(?:jpe?g|png|webp)$/i);return match?match[1].trim():"";};
       if(method==="GET"){
-        let syncWarning="";
-        try{await callSeasonalPhotoIndex("sync");}
-        catch(syncError){syncWarning=String(syncError&&syncError.message||"Sinkronisasi foto Seasonal gagal.");console.warn("Seasonal Photo Index sync gagal:",syncWarning);}
-        const indexed=await callSeasonalPhotoIndex("list");
-        const photos={};
-        for(const [code,item] of Object.entries(indexed.photos||{})){
-          if(!item||!item.fileId)continue;
-          photos[code]={
-            fileId:String(item.fileId),
-            fileName:String(item.fileName||""),
-            viewUrl:seasonalDrivePhotoProxyUrl(item.fileId,"full"),
-            thumbnailUrl:seasonalDrivePhotoProxyUrl(item.fileId,"thumb"),
-            updatedAt:item.updatedAt||"",
-            updatedBy:""
-          };
-        }
-        return send({success:true,photos,storage:"google-drive+apps-script-seasonal-index",count:indexed.count||Object.keys(photos).length,syncWarning});
+        const photos={},files=await listFiles();
+        for(const file of files){const code=codeOf(file);if(!code)continue;photos[code]={fileId:file.id,fileName:file.name||"",viewUrl:drivePhotoProxyUrl(file.id,"full"),thumbnailUrl:drivePhotoProxyUrl(file.id,"thumb"),updatedAt:file.modifiedTime||""};}
+        return send({success:true,photos,folderName:"DSH_SEASONAL_DISPLAY",storage:"google-drive"});
       }
-
       const productCode=String(body.productCode||"").trim();
       if(!productCode)return send({success:false,message:"Product Code wajib diisi."},400);
-
+      const files=await listFiles(),safeCode=productCode.replace(/[^a-zA-Z0-9._-]/g,"_");
+      const previous=files.find(f=>codeOf(f)===productCode)||files.find(f=>String(f.name||"").startsWith("SEASONAL_"+safeCode+"."));
       if(method==="DELETE"){
-        const result=await callSeasonalPhotoIndex("delete",{productCode});
-        return send({success:true,productCode,deleted:true,storage:"google-drive+apps-script-seasonal-index",result});
+        if(!previous)return send({success:false,message:"Foto Seasonal untuk artikel ini tidak ditemukan."},404);
+        await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(previous.id),{method:"DELETE"});
+        return send({success:true,productCode,deleted:true,storage:"google-drive"});
       }
-
-      const mimeType=String(body.mimeType||"").toLowerCase();
-      const imageBase64=String(body.imageBase64||"").replace(/^data:[^;]+;base64,/,"");
-      if(mimeType!=="image/jpeg")return send({success:false,message:"Foto Seasonal baru harus berformat JPEG."},400);
+      const mimeType=String(body.mimeType||"").toLowerCase(),imageBase64=String(body.imageBase64||"").replace(/^data:[^;]+;base64,/,"");
+      if(!["image/jpeg","image/png","image/webp"].includes(mimeType))return send({success:false,message:"Format foto harus JPG, PNG, atau WEBP."},400);
       if(!imageBase64||imageBase64.length>280_000)return send({success:false,message:"Ukuran foto melebihi batas 200 KB setelah kompresi."},413);
-      const bytes=Buffer.from(imageBase64,"base64");
-      if(!bytes.length||bytes.length>200*1024)return send({success:false,message:"Ukuran foto maksimal 200 KB setelah kompresi."},413);
-
-      const saved=await callSeasonalPhotoIndex("upsert",{productCode,mimeType,imageBase64,fileName:String(body.fileName||("SEASONAL_"+productCode+".jpg"))});
-      const fileId=String(saved.fileId||saved.photo&&saved.photo.fileId||"");
-      if(!fileId)return send({success:false,message:"Apps Script Seasonal menyimpan respons tanpa File ID."},502);
-      const photo={
-        fileId,
-        fileName:String(saved.fileName||saved.photo&&saved.photo.fileName||body.fileName||("SEASONAL_"+productCode+".jpg")),
-        viewUrl:seasonalDrivePhotoProxyUrl(fileId,"full"),
-        thumbnailUrl:seasonalDrivePhotoProxyUrl(fileId,"thumb"),
-        updatedAt:String(saved.updatedAt||saved.photo&&saved.photo.updatedAt||new Date().toISOString()),
-        updatedBy:String(session.name||session.sub||"User")
-      };
-      return send({success:true,productCode,photo,storage:"google-drive+apps-script-seasonal-index",sizeBytes:bytes.length});
-    }
-
-    // Signed image proxy for Seasonal; legacy Drive photos may exceed 200 KB.
-    if(path==="/seasonal-drive-photo"&&method==="GET"){
-      const fileId=String(query.fileId||"").trim(),exp=Number(query.exp||0),sig=String(query.sig||"");
-      if(!/^[a-zA-Z0-9_-]{10,}$/.test(fileId)||!Number.isSafeInteger(exp)||exp<Math.floor(Date.now()/1000)||exp>Math.floor(Date.now()/1000)+31*24*60*60||!sig){
-        return send({success:false,message:"Tautan foto Seasonal tidak valid atau kedaluwarsa."},403);
+       const bytes=Buffer.from(imageBase64,"base64");if(!bytes.length||bytes.length>200*1024)return send({success:false,message:"Ukuran foto maksimal 200 KB setelah kompresi."},413);
+      const extension=mimeType==="image/png"?"png":mimeType==="image/webp"?"webp":"jpg",fileName="SEASONAL_"+safeCode+"."+extension;
+      const metadata={name:fileName,mimeType,description:"DSH Seasonal Display • Product Code: "+productCode,appProperties:{productCode,source:"DSH_SEASONAL_DISPLAY"}};
+      const boundary="pdaSeasonalDrive"+Date.now()+Math.random().toString(16).slice(2);
+      const prefix=Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"\r\n\r\n"),suffix=Buffer.from("\r\n--"+boundary+"--");
+      let uploaded;
+      if(previous&&previous.id){
+        uploaded=await driveApi(accessToken,"https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(previous.id)+"?uploadType=multipart&fields=id,name,mimeType",{method:"PATCH",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([prefix,bytes,suffix])});
+      }else{
+        metadata.parents=[folderId];
+        const createPrefix=Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"\r\n\r\n");
+        uploaded=await driveApi(accessToken,"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([createPrefix,bytes,suffix])});
+        await driveApi(accessToken,"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(uploaded.id)+"/permissions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"anyone",role:"reader"})});
       }
-      const expected=createHmac("sha256",PDA_SESSION_SECRET).update(fileId+"."+exp).digest();
-      let supplied;try{supplied=Buffer.from(sig,"base64url")}catch{return send({success:false,message:"Tanda tangan foto Seasonal tidak valid."},403)}
-      if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return send({success:false,message:"Tanda tangan foto Seasonal tidak valid."},403);
-      const result=await callSeasonalPhotoIndex("get",{fileId});
-      const mimeType=String(result.mimeType||"").toLowerCase();
-      if(!mimeType.startsWith("image/"))return send({success:false,message:"Apps Script Seasonal mengembalikan file yang bukan gambar."},415);
-      const encoded=String(result.imageBase64||"");
-      if(!encoded)return send({success:false,message:"Data foto Seasonal kosong dari Apps Script."},404);
-      const bytes=Buffer.from(encoded,"base64");
-      if(!bytes.length||bytes.length>3*1024*1024)return send({success:false,message:"Ukuran foto Seasonal tidak valid atau melebihi 3 MB."},413);
-      res.setHeader("Content-Type",mimeType);
-      res.setHeader("Cache-Control","private, max-age=3600");
-      res.setHeader("Content-Length",String(bytes.length));
-      return res.status(200).send(bytes);
+      const photo={fileId:uploaded.id,fileName:uploaded.name||fileName,viewUrl:drivePhotoProxyUrl(uploaded.id,"full"),thumbnailUrl:drivePhotoProxyUrl(uploaded.id,"thumb"),updatedAt:new Date().toISOString(),updatedBy:String(session.name||session.sub||"User")};
+      return send({success:true,productCode,photo,storage:"google-drive",folderName:"DSH_SEASONAL_DISPLAY"});
     }
 
+
+    // Seasonal photos use an isolated Google Drive folder, separate from Warehouse Only.
     if(path==="/implementasi-photos"&&(method==="GET"||method==="POST"||method==="DELETE")){
       const auth=String(req.headers.authorization||"");const token=auth.startsWith("Bearer ")?auth.slice(7):"";
       const session=verifyPdaSession(token);if(!session)return send({success:false,message:"Sesi PDA Mini tidak valid atau sudah berakhir. Silakan login kembali."},401);
