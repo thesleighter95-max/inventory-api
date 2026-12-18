@@ -94,14 +94,33 @@ async function loadSeasonalPhotos(force){
 async function compressSeasonalPhoto(file){if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type))throw new Error('Pilih foto JPG, PNG, atau WEBP.');const sourceUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Foto tidak dapat dibaca.'));reader.onload=()=>resolve(reader.result);reader.readAsDataURL(file);});const img=await new Promise((resolve,reject)=>{const image=new Image();image.onerror=()=>reject(new Error('Format foto tidak dapat dibuka.'));image.onload=()=>resolve(image);image.src=sourceUrl;});const maxBytes=200*1024,targetBytes=150*1024;let longest=Math.min(1280,Math.max(img.width,img.height));const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Browser tidak mendukung kompresi foto.');let best=null;for(let resize=0;resize<9;resize++){const scale=Math.min(1,longest/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);for(const quality of [0.84,0.78,0.72,0.66,0.60,0.54,0.48,0.42,0.36]){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(!blob)throw new Error('Kompresi foto gagal.');if(blob.size<=maxBytes){best=blob;if(blob.size<=targetBytes)break;}}if(best&&best.size<=targetBytes)break;if(best&&best.size<=maxBytes)break;longest=Math.floor(longest*0.86);if(longest<560)break;}if(!best||best.size>maxBytes)throw new Error('Foto tidak dapat dikompres hingga maksimal 200 KB. Coba foto dengan pencahayaan lebih baik atau objek lebih dekat.');const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Hasil kompresi tidak dapat dibaca.'));reader.onload=()=>resolve(reader.result);reader.readAsDataURL(best);});return {mimeType:'image/jpeg',imageBase64:String(dataUrl).split(',')[1]};}
 async function uploadSeasonalPhoto(file,code){
  const compressed=await compressSeasonalPhoto(file);
- const saved=await seasonalGasPost('upload',{productCode:code,...compressed});
+ const previous=seasonalPhotos[code]&&seasonalPhotos[code].fileId;
+ let saved;
+ try{
+  saved=await seasonalGasPost('upload',{productCode:code,...compressed});
+ }catch(postError){
+  // Confirm completion from the index before showing an upload failure.
+  const refreshed=await seasonalGasGet('list');
+  seasonalPhotos=refreshed.photos||{};
+  const current=seasonalPhotos[code];
+  if(!current||!current.fileId||current.fileId===previous)throw postError;
+  seasonalPhotoRefreshKey=String(Date.now());return current;
+ }
  const fileId=String(saved.fileId||'');
  if(!fileId)throw new Error('Apps Script tidak mengembalikan File ID foto.');
  seasonalPhotos[code]={fileId,fileName:saved.fileName||('SEASONAL_'+code+'.jpg'),mimeType:'image/jpeg',viewUrl:'https://drive.google.com/uc?export=view&id='+encodeURIComponent(fileId),thumbnailUrl:'https://drive.google.com/thumbnail?id='+encodeURIComponent(fileId)+'&sz=w320',updatedAt:saved.updatedAt||new Date().toISOString()};
  seasonalPhotoRefreshKey=String(Date.now());return seasonalPhotos[code];
 }
 async function deleteSeasonalPhoto(code){
- await seasonalGasPost('delete',{productCode:code});
+ const previous=seasonalPhotos[code]&&seasonalPhotos[code].fileId;
+ try{
+  await seasonalGasPost('delete',{productCode:code});
+ }catch(postError){
+  // GAS may complete the Drive/Sheet deletion even when the iframe reply is lost.
+  const refreshed=await seasonalGasGet('list');
+  seasonalPhotos=refreshed.photos||{};
+  if(seasonalPhotos[code])throw postError;
+ }
  delete seasonalPhotos[code];seasonalPhotoRefreshKey=String(Date.now());
 }
 function showSeasonalPhotoPicker(){const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(10,18,32,.62);display:flex;align-items:center;justify-content:center;padding:20px';overlay.innerHTML='<div role="dialog" aria-modal="true" style="width:min(100%,360px);background:#fff;border-radius:18px;padding:22px;box-shadow:0 18px 55px rgba(0,0,0,.28);font-family:inherit"><div style="font-size:18px;font-weight:800;color:#172033;margin-bottom:6px">Pilih Sumber Foto</div><div style="font-size:13px;color:#64748b;margin-bottom:18px">Ambil foto langsung atau pilih dari galeri.</div><div style="display:flex;gap:10px"><button type="button" data-photo-source="camera" style="flex:1;border:0;border-radius:12px;padding:14px 8px;background:#0f766e;color:white;font-weight:700">📷 Kamera</button><button type="button" data-photo-source="gallery" style="flex:1;border:0;border-radius:12px;padding:14px 8px;background:#e8eef5;color:#172033;font-weight:700">🖼️ Galeri</button></div><button type="button" data-photo-cancel style="width:100%;margin-top:12px;border:0;background:transparent;padding:9px;color:#64748b;font-weight:600">Batal</button></div>';document.body.appendChild(overlay);overlay.addEventListener('click',ev=>{if(ev.target===overlay||ev.target.closest('[data-photo-cancel]')){overlay.remove();return;}const choice=ev.target.closest('[data-photo-source]');if(!choice)return;const picker=$('seasonalPhoto'+(choice.getAttribute('data-photo-source')==='camera'?'Camera':'Gallery'));overlay.remove();picker.value='';picker.click();});}
