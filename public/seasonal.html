@@ -46,10 +46,64 @@ function visibleColumnIndexes(categoryRows){const cols=headers.map((head,i)=>({h
 function salesAmountPeriodLabel(header){const s=String(header??'').trim();const m=s.match(/^sales\s*amount\s+(.+)$/i);return m?m[1].trim():'';}
 function isSalesAmountMergePeriod(header){const p=salesAmountPeriodLabel(header).toLowerCase().replace(/\s+/g,' ');return /^(des|dec)\s+2025$/.test(p)||/^(jan|januari)\s+2026$/.test(p)||/^(feb|februari)\s+2026$/.test(p)||/^(mar|maret)\s+2026$/.test(p);}
 function sessionToken(){try{const raw=localStorage.getItem('inv_sess_v1');if(!raw)return '';const session=JSON.parse(decodeURIComponent(escape(atob(raw))));return session?String(session.t||''):''}catch(e){return '';}}
-async function loadSeasonalPhotos(force){if(force)seasonalPhotoRefreshKey=String(Date.now());const token=sessionToken();if(!token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');const response=await window.pdaPhotoFetch('/api/seasonal-photos'+(force?'?refresh='+Date.now():''),{headers:{Authorization:'Bearer '+token}});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Gagal mengambil foto Seasonal.');seasonalPhotos=data.photos||{};$('photo-status').textContent='Google Drive terhubung · Folder DSH_SEASONAL_DISPLAY';return seasonalPhotos;}
+const SEASONAL_PHOTO_GAS_URL='PASTE_SEASONAL_GAS_WEB_APP_URL_HERE';
+function seasonalGasReady(){return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(SEASONAL_PHOTO_GAS_URL);}
+function seasonalGasGet(action,extra={}){
+ if(!seasonalGasReady())return Promise.reject(new Error('URL Google Apps Script Seasonal belum dipasang.'));
+ const token=sessionToken();if(!token)return Promise.reject(new Error('Sesi login tidak ditemukan. Silakan login kembali.'));
+ const callback='pdaSeasonalJsonp_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);
+ const params=new URLSearchParams({action,sessionToken:token,callback,...extra});
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');let finished=false;
+  const cleanup=()=>{if(finished)return;finished=true;delete window[callback];script.remove();};
+  const timer=setTimeout(()=>{cleanup();reject(new Error('Waktu koneksi Google Apps Script Seasonal habis.'));},30000);
+  window[callback]=data=>{clearTimeout(timer);cleanup();if(!data||data.success!==true)reject(new Error(data&&data.message||'Google Apps Script Seasonal gagal.'));else resolve(data);};
+  script.onerror=()=>{clearTimeout(timer);cleanup();reject(new Error('Tidak dapat menghubungi Google Apps Script Seasonal. Periksa URL dan deployment Web App.'));};
+  script.src=SEASONAL_PHOTO_GAS_URL+'?'+params.toString();document.head.appendChild(script);
+ });
+}
+function seasonalGasPost(action,payload={}){
+ if(!seasonalGasReady())return Promise.reject(new Error('URL Google Apps Script Seasonal belum dipasang.'));
+ const token=sessionToken();if(!token)return Promise.reject(new Error('Sesi login tidak ditemukan. Silakan login kembali.'));
+ const nonce='s_'+Date.now()+'_'+Math.random().toString(36).slice(2,12);
+ return new Promise((resolve,reject)=>{
+  let iframe=document.getElementById('seasonalGasPostFrame');
+  if(!iframe){iframe=document.createElement('iframe');iframe.name='seasonalGasPostFrame';iframe.id='seasonalGasPostFrame';iframe.style.display='none';document.body.appendChild(iframe);}
+  const form=document.createElement('form');form.method='POST';form.action=SEASONAL_PHOTO_GAS_URL;form.target=iframe.name;form.enctype='application/x-www-form-urlencoded';form.style.display='none';
+  const values={action,sessionToken:token,nonce,...payload};
+  Object.entries(values).forEach(([name,value])=>{const input=document.createElement('input');input.type='hidden';input.name=name;input.value=String(value??'');form.appendChild(input);});
+  let finished=false;
+  const cleanup=()=>{if(finished)return;finished=true;window.removeEventListener('message',onMessage);form.remove();};
+  const timer=setTimeout(()=>{cleanup();reject(new Error('Waktu koneksi Google Apps Script Seasonal habis.'));},60000);
+  const onMessage=event=>{
+   if(event.source!==iframe.contentWindow||!event.data||event.data.type!=='pda-seasonal-result'||event.data.nonce!==nonce)return;
+   clearTimeout(timer);cleanup();const result=event.data.data;
+   if(!result||result.success!==true)reject(new Error(result&&result.message||'Google Apps Script Seasonal gagal menyimpan data.'));
+   else resolve(result);
+  };
+  window.addEventListener('message',onMessage);document.body.appendChild(form);form.submit();
+ });
+}
+async function loadSeasonalPhotos(force){
+ if(force)seasonalPhotoRefreshKey=String(Date.now());
+ const data=await seasonalGasGet('list');
+ seasonalPhotos=data.photos||{};
+ $('photo-status').textContent='Google Apps Script terhubung · Google Drive DSH_SEASONAL_DISPLAY';
+ return seasonalPhotos;
+}
 async function compressSeasonalPhoto(file){if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type))throw new Error('Pilih foto JPG, PNG, atau WEBP.');const sourceUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Foto tidak dapat dibaca.'));reader.onload=()=>resolve(reader.result);reader.readAsDataURL(file);});const img=await new Promise((resolve,reject)=>{const image=new Image();image.onerror=()=>reject(new Error('Format foto tidak dapat dibuka.'));image.onload=()=>resolve(image);image.src=sourceUrl;});const maxBytes=200*1024,targetBytes=150*1024;let longest=Math.min(1280,Math.max(img.width,img.height));const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Browser tidak mendukung kompresi foto.');let best=null;for(let resize=0;resize<9;resize++){const scale=Math.min(1,longest/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);for(const quality of [0.84,0.78,0.72,0.66,0.60,0.54,0.48,0.42,0.36]){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(!blob)throw new Error('Kompresi foto gagal.');if(blob.size<=maxBytes){best=blob;if(blob.size<=targetBytes)break;}}if(best&&best.size<=targetBytes)break;if(best&&best.size<=maxBytes)break;longest=Math.floor(longest*0.86);if(longest<560)break;}if(!best||best.size>maxBytes)throw new Error('Foto tidak dapat dikompres hingga maksimal 200 KB. Coba foto dengan pencahayaan lebih baik atau objek lebih dekat.');const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Hasil kompresi tidak dapat dibaca.'));reader.onload=()=>resolve(reader.result);reader.readAsDataURL(best);});return {mimeType:'image/jpeg',imageBase64:String(dataUrl).split(',')[1]};}
-async function uploadSeasonalPhoto(file,code){const token=sessionToken();if(!token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');const compressed=await compressSeasonalPhoto(file);const response=await fetch('/api/seasonal-photos',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({productCode:code,...compressed})});const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch(e){data={message:raw||'Server mengirim respons yang tidak terbaca.'}}if(!response.ok||!data.success||!data.photo)throw new Error(data.message||data.detail||('Upload foto gagal (HTTP '+response.status+').'));seasonalPhotos[code]=data.photo;seasonalPhotoRefreshKey=String(Date.now());return data.photo;}
-async function deleteSeasonalPhoto(code){const token=sessionToken();if(!token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');const response=await fetch('/api/seasonal-photos',{method:'DELETE',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({productCode:code})});const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch(e){data={message:raw||'Server mengirim respons yang tidak terbaca.'}}if(!response.ok||!data.success)throw new Error(data.message||data.detail||('Hapus foto gagal (HTTP '+response.status+').'));delete seasonalPhotos[code];seasonalPhotoRefreshKey=String(Date.now());}
+async function uploadSeasonalPhoto(file,code){
+ const compressed=await compressSeasonalPhoto(file);
+ const saved=await seasonalGasPost('upload',{productCode:code,...compressed});
+ const fileId=String(saved.fileId||'');
+ if(!fileId)throw new Error('Apps Script tidak mengembalikan File ID foto.');
+ seasonalPhotos[code]={fileId,fileName:saved.fileName||('SEASONAL_'+code+'.jpg'),mimeType:'image/jpeg',viewUrl:'https://drive.google.com/uc?export=view&id='+encodeURIComponent(fileId),thumbnailUrl:'https://drive.google.com/thumbnail?id='+encodeURIComponent(fileId)+'&sz=w320',updatedAt:saved.updatedAt||new Date().toISOString()};
+ seasonalPhotoRefreshKey=String(Date.now());return seasonalPhotos[code];
+}
+async function deleteSeasonalPhoto(code){
+ await seasonalGasPost('delete',{productCode:code});
+ delete seasonalPhotos[code];seasonalPhotoRefreshKey=String(Date.now());
+}
 function showSeasonalPhotoPicker(){const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(10,18,32,.62);display:flex;align-items:center;justify-content:center;padding:20px';overlay.innerHTML='<div role="dialog" aria-modal="true" style="width:min(100%,360px);background:#fff;border-radius:18px;padding:22px;box-shadow:0 18px 55px rgba(0,0,0,.28);font-family:inherit"><div style="font-size:18px;font-weight:800;color:#172033;margin-bottom:6px">Pilih Sumber Foto</div><div style="font-size:13px;color:#64748b;margin-bottom:18px">Ambil foto langsung atau pilih dari galeri.</div><div style="display:flex;gap:10px"><button type="button" data-photo-source="camera" style="flex:1;border:0;border-radius:12px;padding:14px 8px;background:#0f766e;color:white;font-weight:700">📷 Kamera</button><button type="button" data-photo-source="gallery" style="flex:1;border:0;border-radius:12px;padding:14px 8px;background:#e8eef5;color:#172033;font-weight:700">🖼️ Galeri</button></div><button type="button" data-photo-cancel style="width:100%;margin-top:12px;border:0;background:transparent;padding:9px;color:#64748b;font-weight:600">Batal</button></div>';document.body.appendChild(overlay);overlay.addEventListener('click',ev=>{if(ev.target===overlay||ev.target.closest('[data-photo-cancel]')){overlay.remove();return;}const choice=ev.target.closest('[data-photo-source]');if(!choice)return;const picker=$('seasonalPhoto'+(choice.getAttribute('data-photo-source')==='camera'?'Camera':'Gallery'));overlay.remove();picker.value='';picker.click();});}
 function renderDisplayCell(row){const codeIndex=productCodeIndex(),code=codeIndex>=0?String(row[codeIndex]??'').trim():'';if(!code)return '<td class="display-cell">Kode artikel tidak ditemukan</td>';const photo=seasonalPhotos[code];if(photo&&photo.viewUrl){const photoSrc=(photo.thumbnailUrl||photo.viewUrl)+'&manualRefresh='+seasonalPhotoRefreshKey;return '<td class="display-cell"><div style="display:flex;align-items:center;justify-content:center;gap:7px;min-width:150px;flex-wrap:wrap"><img class="display-thumb" src="'+esc(photoSrc)+'" alt="Foto Display" loading="lazy" role="button" tabindex="0" data-photo-view="'+esc(code)+'" aria-label="Perbesar foto artikel '+esc(code)+'"><button class="btn-mini seasonal-photo-action" data-product-code="'+esc(code)+'" type="button">Foto Ulang</button><button class="btn-mini danger seasonal-photo-delete" data-product-code="'+esc(code)+'" type="button">Hapus</button></div></td>';}return '<td class="display-cell"><button class="btn-mini seasonal-photo-action" data-product-code="'+esc(code)+'" type="button">＋ Input Foto</button></td>';}
 function render(){if(!selectedCategory){tableWrap.innerHTML='<div class="state">Pilih kategori Seasonal untuk menampilkan artikel.</div>';return;}const q=searchEl.value.trim().toLocaleLowerCase('id');const categoryRows=rows.slice(1).map((r,i)=>({r,i})).filter(x=>String(x.r[categoryIndex]??'').trim()===selectedCategory);const stockedRows=categoryRows.filter(x=>hasHistoryNumber(x.r));
