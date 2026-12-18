@@ -681,7 +681,7 @@ function seasonalDrivePhotoProxyUrl(fileId,size="full"){
       const encoded=String(result.imageBase64||"");
       if(!encoded)return send({success:false,message:"Data foto Seasonal kosong dari Apps Script."},404);
       const bytes=Buffer.from(encoded,"base64");
-      if(!bytes.length||bytes.length>5*1024*1024)return send({success:false,message:"Ukuran foto Seasonal tidak valid atau melebihi 5 MB."},413);
+      if(!bytes.length||bytes.length>3*1024*1024)return send({success:false,message:"Ukuran foto Seasonal tidak valid atau melebihi 3 MB."},413);
       res.setHeader("Content-Type",mimeType);
       res.setHeader("Cache-Control","private, max-age=3600");
       res.setHeader("Content-Length",String(bytes.length));
