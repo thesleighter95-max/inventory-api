@@ -15,7 +15,7 @@ const CONFIG = {
   SHEET_NAME: "SEASONAL_PHOTO_INDEX",
   DRIVE_FOLDER_NAME: "DSH_SEASONAL_DISPLAY",
   MAX_UPLOAD_SIZE: 200 * 1024,
-  MAX_READ_SIZE: 5 * 1024 * 1024
+  MAX_READ_SIZE: 3 * 1024 * 1024
 };
 
 const HEADERS = [
@@ -282,7 +282,7 @@ function getPhoto_(fileId) {
   if (!belongs || file.isTrashed()) throw new Error("Foto tidak ditemukan di folder Seasonal.");
   const blob = file.getBlob();
   const bytes = blob.getBytes();
-  if (bytes.length > CONFIG.MAX_READ_SIZE) throw new Error("Foto melebihi batas baca 5 MB.");
+  if (bytes.length > CONFIG.MAX_READ_SIZE) throw new Error("Foto melebihi batas baca 3 MB.");
   return {
     success: true,
     fileId: id,
