@@ -4071,13 +4071,13 @@ function restoreSession(){
   if(sess.a){
     currentUserNameInv="Admin";isAdmin=true;
     $("mainApp").classList.remove("hidden");if(typeof loadGallerySetting==="function"&&currentUserNameInv==="admin")loadGallerySetting();setMarquee(true);
-    renderAdminNav();updateUserInfo("Admin");tampilkanUpdate();
+    renderAdminNav();dshApplyInitialMenuPath();updateUserInfo("Admin");tampilkanUpdate();
     updateBBLMSyncDisplay();fetchDataExp();loadAdminData();fetchBBLM();getUOMData();fetchBBLMStatus();
     loadMaintenanceStatus();loadPwResetRequests();
   }else{
     currentUserNameInv=sess.n;currentUsernameRaw=sess.u;isAdmin=false;
     $("mainApp").classList.remove("hidden");setMarquee(true);dshSyncMenuPath("inventory");
-    renderUserNav();updateUserInfo(sess.n);tampilkanUpdate();
+    renderUserNav();dshApplyInitialMenuPath();updateUserInfo(sess.n);tampilkanUpdate();
     updateBBLMSyncDisplay();fetchDataExp();fetchBBLM();getUOMData();fetchBBLMStatus();
   }
   return true;
@@ -4104,7 +4104,7 @@ function completeAdminLogin(pass,offerSetup){
   currentUserNameInv="Admin";currentUsernameRaw="admin";isAdmin=true;
   kirimLog("admin");kirimAktivitas("login","Admin login");
   $("loginPage").classList.add("hidden");$("mainApp").classList.remove("hidden");setMarquee(true);dshSyncMenuPath("inventory");
-  renderAdminNav();updateUserInfo("Admin");tampilkanUpdate();updateBBLMSyncDisplay();
+  renderAdminNav();dshApplyInitialMenuPath();updateUserInfo("Admin");tampilkanUpdate();updateBBLMSyncDisplay();
   fetchDataExp();loadAdminData();fetchBBLM();getUOMData();fetchBBLMStatus();loadPwResetRequests();
   if(typeof checkMorningReset==="function")checkMorningReset();
   if($("absensiAdminSection"))$("absensiAdminSection").style.display="block";
@@ -6074,12 +6074,25 @@ function whAddManualArticle(){var sector=whSelectedSector(),code=String(document
 var DSH_MENU_PATHS={
   inventory:"/inventory",expired:"/expired",logs:"/logs",warehouseAdmin:"/warehouse-admin",
   health:"/health",apkServerControl:"/apk-server",pop:"/pop",promo:"/promo",neo:"/neo",
-  cst:"/cst",fotobblm:"/foto-bblm",absensi:"/absensi",kpi:"/kpi",cat1:"/cat1",
-  seasonal:"/seasonal",implementasi:"/implementasi",nie:"/nie",poMati:"/po-mati",
-  astSummary:"/ast-summary",astSector:"/ast-sector",astWarehouse:"/warehouse",dashboard:"/dashboard"
+  absensi:"/absensi",kpi:"/kpi",cat1:"/cat1",seasonal:"/seasonal",
+  implementasi:"/implementasi",nie:"/nie",poMati:"/po-mati",
+  astSummary:"/ast-summary",astSector:"/ast-sector",astWarehouse:"/warehouse"
+};
+var DSH_MENU_IDS={
+  navInventory:"inventory",navExpired:"expired",navLogs:"logs",
+  navWarehouseAdmin:"warehouseAdmin",navHealth:"health",navApkServerControl:"apkServerControl",
+  navPop:"pop",navPromo:"promo",navNeo:"neo",navAbsensi:"absensi",
+  navDashboardKpi:"kpi",navDashboardCat1:"cat1",navDashboardSeasonal:"seasonal",
+  navImplementasi:"implementasi",navApplicationNIE:"nie",navApplicationPoMati:"poMati",
+  navAstSummary:"astSummary",navAstSector:"astSector",navAstWarehouse:"astWarehouse"
 };
 var DSH_PATH_MENUS={};
 Object.keys(DSH_MENU_PATHS).forEach(function(key){DSH_PATH_MENUS[DSH_MENU_PATHS[key]]=key;});
+function dshApplyInitialMenuPath(){
+  var path=window.location.pathname.replace(/\/+$/,"")||"/";
+  var tab=DSH_PATH_MENUS[path]||"inventory";
+  switchMainTab(tab,true);
+}
 function dshSyncMenuPath(tab){
   var target=DSH_MENU_PATHS[tab]||"/";
   if(window.location.pathname!==target){
@@ -6091,23 +6104,19 @@ function dshSyncMenuPath(tab){
 function dshInstallMenuLinks(){
   var items=document.querySelectorAll("#navContainer .nav-item");
   items.forEach(function(item){
-    if(item.id==="navDashboardGroup"||item.querySelector(":scope > a.dsh-menu-route"))return;
-    var handler=item.getAttribute("onclick")||"";
-    var match=handler.match(/switchMainTab\(['"]([^'"]+)['"]/);
-    if(!match)return;
-    var href=DSH_MENU_PATHS[match[1]];
-    if(!href)return;
+    var tab=DSH_MENU_IDS[item.id];
+    if(!tab||!DSH_MENU_PATHS[tab]||item.querySelector(":scope > a.dsh-menu-route"))return;
     item.style.position="relative";
     var link=document.createElement("a");
     link.className="dsh-menu-route";
-    link.href=href;
-    link.setAttribute("aria-label","Buka "+(item.innerText||match[1]).trim());
+    link.href=DSH_MENU_PATHS[tab];
+    link.setAttribute("aria-label","Buka "+(item.innerText||tab).trim());
     link.style.cssText="position:absolute;inset:0;z-index:5;display:block;color:inherit;text-decoration:none;";
     link.addEventListener("click",function(event){
       if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
       event.preventDefault();
       event.stopPropagation();
-      switchMainTab(match[1]);
+      switchMainTab(tab);
     });
     item.appendChild(link);
   });
