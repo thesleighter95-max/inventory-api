@@ -341,8 +341,8 @@ function setupSeasonalPhotoIndex() {
   const sheet = getSheet_();
   sheet.setFrozenRows(1);
   sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight("bold");
-  const secret = PropertiesService.getScriptProperties().getProperty("WAREHOUSE_PHOTO_INDEX_SECRET");
-  if (!secret) throw new Error("Set WAREHOUSE_PHOTO_INDEX_SECRET di Project Settings > Script Properties terlebih dahulu.");
+  const secret = PropertiesService.getScriptProperties().getProperty("PDA_SESSION_SECRET");
+  if (!secret) throw new Error("Salin PDA_SESSION_SECRET dari project GAS Warehouse ke Script Properties project Seasonal terlebih dahulu.");
   getFolder_();
   Logger.log("Seasonal Photo Index siap. Jalankan syncSeasonalPhotoIndex untuk mengindeks foto lama.");
 }
