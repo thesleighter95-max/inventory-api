@@ -1523,14 +1523,32 @@ body:has(#mainApp > .dsh-embedded-panel.active) { padding:0 !important; }
 html.dsh-standalone-menu #bottomNav,
 html.dsh-standalone-menu #sideMenuToggle,
 html.dsh-standalone-menu #sideMenuBackdrop{display:none!important;}
-html.dsh-standalone-menu #mainApp>.panel-container{
+html.dsh-standalone-menu #mainApp{
+  display:block!important;
+  position:relative!important;
+  left:0!important;
+  right:auto!important;
+  margin:0!important;
+  padding:0!important;
+  width:100vw!important;
+  min-width:100vw!important;
+  max-width:100vw!important;
+  box-sizing:border-box!important;
+}
+html.dsh-standalone-menu #mainApp>.panel-container,
+html.dsh-standalone-menu #mainApp>.panel-container.active{
+  position:relative!important;
+  left:0!important;
+  right:auto!important;
   margin-left:0!important;
-  margin-right:auto!important;
-  width:100%!important;
-  max-width:none!important;
+  margin-right:0!important;
+  width:100vw!important;
+  min-width:0!important;
+  max-width:100vw!important;
   padding-left:clamp(10px,1.5vw,24px)!important;
   padding-right:clamp(10px,1.5vw,24px)!important;
   box-sizing:border-box!important;
+  transform:none!important;
 }
 </style>
 <script>
