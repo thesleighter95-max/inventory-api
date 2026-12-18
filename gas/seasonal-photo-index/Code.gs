@@ -64,7 +64,7 @@ function doPost(e) {
 }
 
 function verifySecret_(provided) {
-  const expected = PropertiesService.getScriptProperties().getProperty("SEASONAL_PHOTO_INDEX_SECRET");
+  const expected = PropertiesService.getScriptProperties().getProperty("WAREHOUSE_PHOTO_INDEX_SECRET");
   if (!expected || String(provided || "") !== expected) {
     throw new Error("Akses ditolak. Seasonal secret tidak valid.");
   }
@@ -300,8 +300,8 @@ function setupSeasonalPhotoIndex() {
   const sheet = getSheet_();
   sheet.setFrozenRows(1);
   sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight("bold");
-  const secret = PropertiesService.getScriptProperties().getProperty("SEASONAL_PHOTO_INDEX_SECRET");
-  if (!secret) throw new Error("Set SEASONAL_PHOTO_INDEX_SECRET di Project Settings > Script Properties terlebih dahulu.");
+  const secret = PropertiesService.getScriptProperties().getProperty("WAREHOUSE_PHOTO_INDEX_SECRET");
+  if (!secret) throw new Error("Set WAREHOUSE_PHOTO_INDEX_SECRET di Project Settings > Script Properties terlebih dahulu.");
   getFolder_();
   Logger.log("Seasonal Photo Index siap. Jalankan syncSeasonalPhotoIndex untuk mengindeks foto lama.");
 }
