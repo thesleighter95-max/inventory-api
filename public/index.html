@@ -6086,31 +6086,42 @@ function dshSyncMenuPath(tab){
     try{window.history.pushState({dshMenu:tab},"",target+window.location.search+window.location.hash);}catch(e){}
   }
 }
-// Dukungan buka menu di tab baru tanpa mengubah alur klik normal.
-function dshGetMenuHrefFromElement(el){
-  var item=el&&el.closest?el.closest("#navContainer .nav-item"):null;
-  if(!item)return "";
-  var handler=item.getAttribute("onclick")||"";
-  var match=handler.match(/switchMainTab\(['"]([^'"]+)['"]/);
-  if(!match)return "";
-  return DSH_MENU_PATHS[match[1]]||"";
+// Jadikan item menu tautan HTML sungguhan agar menu konteks browser
+// menyediakan "Open link in new tab", tanpa mengubah alur klik normal.
+function dshInstallMenuLinks(){
+  var items=document.querySelectorAll("#navContainer .nav-item");
+  items.forEach(function(item){
+    if(item.id==="navDashboardGroup"||item.querySelector(":scope > a.dsh-menu-route"))return;
+    var handler=item.getAttribute("onclick")||"";
+    var match=handler.match(/switchMainTab\(['"]([^'"]+)['"]/);
+    if(!match)return;
+    var href=DSH_MENU_PATHS[match[1]];
+    if(!href)return;
+    item.style.position="relative";
+    var link=document.createElement("a");
+    link.className="dsh-menu-route";
+    link.href=href;
+    link.setAttribute("aria-label","Buka "+(item.innerText||match[1]).trim());
+    link.style.cssText="position:absolute;inset:0;z-index:5;display:block;color:inherit;text-decoration:none;";
+    link.addEventListener("click",function(event){
+      if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();
+      event.stopPropagation();
+      switchMainTab(match[1]);
+    });
+    item.appendChild(link);
+  });
 }
-document.addEventListener("click",function(event){
-  if(!(event.ctrlKey||event.metaKey))return;
-  var href=dshGetMenuHrefFromElement(event.target);
-  if(!href)return;
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  window.open(href,"_blank","noopener");
-},true);
-document.addEventListener("auxclick",function(event){
-  if(event.button!==1)return;
-  var href=dshGetMenuHrefFromElement(event.target);
-  if(!href)return;
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  window.open(href,"_blank","noopener");
-},true);
+var dshMenuObserver=null;
+function dshWatchMenuLinks(){
+  dshInstallMenuLinks();
+  var nav=document.getElementById("navContainer");
+  if(!nav||dshMenuObserver)return;
+  dshMenuObserver=new MutationObserver(function(){dshInstallMenuLinks();});
+  dshMenuObserver.observe(nav,{childList:true,subtree:true});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",dshWatchMenuLinks,{once:true});
+else dshWatchMenuLinks();
 window.addEventListener("popstate",function(){
   var path=window.location.pathname.replace(/\/+$/,"")||"/";
   var tab=DSH_PATH_MENUS[path]||"inventory";
