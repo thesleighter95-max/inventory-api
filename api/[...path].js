@@ -600,7 +600,7 @@ function drivePhotoProxyUrl(fileId,size="full"){
         }while(pageToken);
         return files;
       };
-      const codeOf=file=>String(file&&file.appProperties&&file.appProperties.productCode||"").trim();
+      const codeOf=file=>{const metadataCode=String(file&&file.appProperties&&file.appProperties.productCode||"").trim();if(metadataCode)return metadataCode;const match=String(file&&file.name||"").match(/^SEASONAL_(.+)\.(?:jpe?g|png|webp)$/i);return match?match[1].trim():"";};
       if(method==="GET"){
         const photos={},files=await listFiles();
         for(const file of files){const code=codeOf(file);if(!code)continue;photos[code]={fileId:file.id,fileName:file.name||"",viewUrl:drivePhotoProxyUrl(file.id,"full"),thumbnailUrl:drivePhotoProxyUrl(file.id,"thumb"),updatedAt:file.modifiedTime||""};}
