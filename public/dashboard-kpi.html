@@ -1585,6 +1585,26 @@ html, body { width:100%; max-width:100%; overflow-x:hidden !important; }
     }
   </style>
 
+
+  <script>
+    try { if (new URLSearchParams(location.search).has("dshEmbedded")) document.documentElement.classList.add("dsh-kpi-embedded"); } catch(e) {}
+  </script>
+  <style id="dsh-kpi-embedded-layout-fix">
+    /* Embedded KPI has less horizontal room beside the DSH sidebar: stack panels to prevent compressed table columns. */
+    @media (min-width: 901px) {
+      html.dsh-kpi-embedded .dashboard-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+      html.dsh-kpi-embedded .kpi-panel {
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+      html.dsh-kpi-embedded .table-wrap {
+        width: 100% !important;
+        overflow-x: auto !important;
+      }
+    }
+  </style>
 </head>
  <body data-template-id="__page-root">
   <div class="dashboard-shell">
