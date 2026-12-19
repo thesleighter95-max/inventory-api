@@ -1589,6 +1589,51 @@ html, body { width:100%; max-width:100%; overflow-x:hidden !important; }
   <script>
     try { if (new URLSearchParams(location.search).has("dshEmbedded")) document.documentElement.classList.add("dsh-kpi-embedded"); } catch(e) {}
   </script>
+
+  <style id="dsh-kpi-desktop-readable-columns-v1">
+    /* Perbaikan khusus kolom angka pada panel Over Stock dan Sales TM.
+       Lebar tabel dijaga agar angka tidak saling menimpa; panel tetap pada posisi semula. */
+    @media (min-width: 901px) {
+      [data-template-id="over-stock-panel"] .table-wrap,
+      [data-template-id="sales-stock-panel"] .table-wrap {
+        width: 100% !important;
+        overflow-x: auto !important;
+      }
+      [data-template-id="over-stock-panel"] table {
+        width: max-content !important;
+        min-width: 960px !important;
+        table-layout: auto !important;
+      }
+      [data-template-id="sales-stock-panel"] table {
+        width: max-content !important;
+        min-width: 1120px !important;
+        table-layout: auto !important;
+      }
+      [data-template-id="over-stock-panel"] th:nth-child(4),
+      [data-template-id="over-stock-panel"] td:nth-child(4),
+      [data-template-id="sales-stock-panel"] th:nth-child(4),
+      [data-template-id="sales-stock-panel"] td:nth-child(4) {
+        min-width: 220px !important;
+        white-space: normal !important;
+        line-height: 1.3 !important;
+      }
+      [data-template-id="over-stock-panel"] th:nth-child(n+6),
+      [data-template-id="over-stock-panel"] td.number-cell,
+      [data-template-id="sales-stock-panel"] th:nth-child(n+6),
+      [data-template-id="sales-stock-panel"] td.number-cell {
+        min-width: 120px !important;
+        white-space: nowrap !important;
+        text-align: right !important;
+      }
+      [data-template-id="over-stock-panel"] th:nth-child(5),
+      [data-template-id="over-stock-panel"] td:nth-child(5),
+      [data-template-id="sales-stock-panel"] th:nth-child(5),
+      [data-template-id="sales-stock-panel"] td:nth-child(5) {
+        min-width: 70px !important;
+        white-space: nowrap !important;
+      }
+    }
+  </style>
   <style id="dsh-kpi-embedded-layout-fix">
     /* Embedded KPI has less horizontal room beside the DSH sidebar: stack panels to prevent compressed table columns. */
     @media (min-width: 901px) {
