@@ -31,7 +31,8 @@ const HEADERS = [
   "MIME_TYPE",
   "UPLOADED_AT",
   "UPDATED_AT",
-  "STATUS"
+  "STATUS",
+  "REMARK"
 ];
 
 /* =========================
@@ -41,9 +42,16 @@ const HEADERS = [
 function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
-    verifySecret_(p.secret);
-
     const action = String(p.action || "health").toLowerCase();
+
+    // Direct browser-to-Apps-Script remark save. Authenticated with the PDA session token.
+    if (action === "remark") {
+      verifyPdaSession_(p.sessionToken);
+      const result = savePhotoRemark_(p.productCode, p.remark);
+      return jsonp_(result, p.callback);
+    }
+
+    verifySecret_(p.secret);
 
     if (action === "health") {
       return json_({
@@ -96,6 +104,10 @@ function doPost(e) {
       return json_(deletePhoto_(body.productCode));
     }
 
+    if (action === "remark") {
+      return json_(savePhotoRemark_(body.productCode, body.remark));
+    }
+
     if (action === "sync") {
       return json_(syncDrivePhotos_());
     }
@@ -128,6 +140,38 @@ function verifySecret_(provided) {
 }
 
 /* =========================
+   PDA SESSION AUTH FOR DIRECT REMARK SAVE
+   Set Script Property PDA_SESSION_SECRET to the same value used by Vercel.
+========================= */
+function verifyPdaSession_(token) {
+  const secret = PropertiesService.getScriptProperties().getProperty("PDA_SESSION_SECRET");
+  if (!secret || !token) throw new Error("Autentikasi PDA belum dikonfigurasi.");
+  const parts = String(token).split(".");
+  if (parts.length !== 2) throw new Error("Token sesi PDA tidak valid.");
+
+  const signatureBytes = Utilities.computeHmacSha256Signature(parts[0], secret);
+  const expected = Utilities.base64EncodeWebSafe(signatureBytes).replace(/=+$/, "");
+  if (expected !== parts[1]) throw new Error("Tanda tangan sesi PDA tidak valid.");
+
+  const payloadText = Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString();
+  const payload = JSON.parse(payloadText);
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.iss !== "pda-mini" || !payload.sub || !payload.exp || payload.exp <= now || payload.iat > now + 60) {
+    throw new Error("Sesi PDA sudah tidak berlaku.");
+  }
+  return payload;
+}
+
+function jsonp_(data, callback) {
+  callback = String(callback || "");
+  if (!/^[A-Za-z_$][0-9A-Za-z_$]{0,80}$/.test(callback)) {
+    throw new Error("Callback JSONP tidak valid.");
+  }
+  return ContentService.createTextOutput(callback + "(" + JSON.stringify(data) + ");")
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+
+/* =========================
    SPREADSHEET
 ========================= */
 
@@ -144,6 +188,10 @@ function getSheet_() {
 
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADERS);
+  } else {
+    // Upgrade existing PHOTO_INDEX sheet without disturbing current photo rows.
+    const remarkHeader = String(sheet.getRange(1, 8).getValue() || "").trim();
+    if (remarkHeader !== "REMARK") sheet.getRange(1, 8).setValue("REMARK");
   }
 
   return sheet;
@@ -171,15 +219,65 @@ function listPhotos_() {
       fileName: String(row[2] || ""),
       mimeType: String(row[3] || ""),
       uploadedAt: row[4] || "",
-      updatedAt: row[5] || ""
+      updatedAt: row[5] || "",
+      remark: String(row[7] || "")
     };
+  }
+
+  const remarks = {};
+  for (let i = 1; i < values.length; i++) {
+    const code = String(values[i][0] || "").trim();
+    if (code && String(values[i][6] || "") !== "DELETED" && String(values[i][7] || "").trim()) {
+      remarks[code] = String(values[i][7]);
+    }
   }
 
   return {
     success: true,
     photos: photos,
+    remarks: remarks,
     count: Object.keys(photos).length
   };
+}
+
+/* =========================
+   REMARK
+========================= */
+function savePhotoRemark_(productCode, remark) {
+  productCode = String(productCode || "").trim();
+  remark = String(remark || "").trim().slice(0, 500);
+  if (!productCode) throw new Error("Product Code wajib diisi.");
+  if (!/^[a-zA-Z0-9._-]{1,100}$/.test(productCode)) {
+    throw new Error("Format Product Code tidak valid.");
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getSheet_();
+    const values = sheet.getDataRange().getValues();
+    let rowNumber = 0;
+    for (let i = values.length - 1; i >= 1; i--) {
+      if (String(values[i][0] || "").trim() === productCode &&
+          String(values[i][6] || "") !== "DELETED") {
+        rowNumber = i + 1;
+        break;
+      }
+    }
+
+    // Simpan remark walaupun foto belum diunggah.
+    if (!rowNumber) {
+      sheet.appendRow([productCode, "", "", "", "", new Date(), "REMARK_ONLY", remark]);
+      rowNumber = sheet.getLastRow();
+    } else {
+      sheet.getRange(rowNumber, 8).setValue(remark);
+      sheet.getRange(rowNumber, 6).setValue(new Date());
+    }
+    SpreadsheetApp.flush();
+    return { success: true, productCode: productCode, remark: remark };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* =========================
@@ -406,8 +504,15 @@ function deletePhoto_(productCode) {
       throw new Error("Foto tidak ditemukan.");
     }
 
-    // Hapus index dahulu. Jika gagal, file Drive tetap aman.
-    sheet.deleteRow(old.row);
+    // Pertahankan remark walaupun foto dihapus.
+    const remark = String(sheet.getRange(old.row, 8).getValue() || "");
+    if (remark.trim()) {
+      sheet.getRange(old.row, 2, 1, 6).clearContent();
+      sheet.getRange(old.row, 7).setValue("REMARK_ONLY");
+      sheet.getRange(old.row, 6).setValue(new Date());
+    } else {
+      sheet.deleteRow(old.row);
+    }
     SpreadsheetApp.flush();
 
     if (old.fileId) {
